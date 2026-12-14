@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="description" content="胶带运输机单级斜齿圆柱齿轮减速器课程设计计算程序，内置任务书第1–42题。">
+  <title>减速器课程设计 · 计算说明书</title>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="data.js"></script>
+  <script defer src="engine.js"></script>
+  <script defer src="diagrams.js"></script>
+  <script defer src="formulas.js"></script>
+  <script defer src="app.js"></script><script defer src="print.js"></script>
+</head>
+<body>
+  <dialog id="usage-notice" aria-labelledby="notice-title" aria-describedby="notice-text">
+    <h2 id="notice-title">使用前请阅读</h2>
+    <p id="notice-text">网站仅供参考，建议结合课程资料自行计算，任何错误概不负责。</p>
+    <form method="dialog"><button autofocus class="button primary">我已阅读，进入计算</button></form>
+  </dialog>
+  <header class="topbar">
+    <a href="#top" class="brand"><span class="brand-mark" aria-hidden="true">⚙</span><span>机械设计<span class="brand-divider"></span><small>课程计算</small></span></a>
+    <div class="top-actions">
+      <button id="reset" type="button" class="button subtle">恢复默认</button>
+      <button id="print" type="button" class="button primary">打印 / 保存 PDF</button>
+    </div>
+  </header>
+  <div class="layout" id="top">
+    <aside class="sidebar" aria-label="题目与章节导航">
+      <div class="task-control">
+        <label for="task">课程题号</label>
+        <select id="task" aria-describedby="task-meta"></select>
+        <small id="task-meta">任务书题库 · 42 道</small>
+      </div>
+      <nav id="chapters" aria-label="计算流程"></nav>
+      <div class="sidebar-foot">计算采用 N · mm · MPa<br>功率以 kW 表示</div>
+    </aside>
+    <main>
+      <section id="overview" class="overview" aria-labelledby="title"></section>
+      <div id="report" class="report"></div>
+      <p id="announcement" class="sr-only" aria-live="polite"></p>
+    </main>
+  </div>
+</body>
+</html>

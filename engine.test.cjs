@@ -1,0 +1,72 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { tasks, design } = require('./engine.js');
+const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-7, `${a} != ${b}`);
+
+test('题库准确录入第 10、41、42 号', () => {
+  assert.equal(tasks.length, 42);
+  assert.deepEqual(tasks[9], { F: 1600, D: 210, V: 2 });
+  assert.deepEqual(tasks[40], { F: 1600, D: 230, V: 2.5 });
+  assert.deepEqual(tasks[41], { F: 1650, D: 250, V: 2.6 });
+});
+
+test('全部题目有默认方案，动力、几何和力平衡一致', () => {
+  for (const [index, task] of tasks.entries()) {
+    const r = design(task, {});
+    assert.ok(r.gear && r.shafts?.every(shaft => shaft.ok) && r.housing?.ok, `题号 ${index + 1}`);
+    near(r.work.P, task.F * task.V / 1000);
+    near(r.kinematics.at(-1).P * r.options.etaB * r.options.etaDrum, r.work.P);
+    near(r.gear.d1 + r.gear.d2, 2 * r.gear.a);
+    near(r.gear.force.Ft * r.gear.d1 / 2, r.kinematics[1].T * 1000);
+    for (const s of r.shafts) {
+      near(s.reactions.AH + s.reactions.BH, s.load.FH);
+      near(s.reactions.AV + s.reactions.BV, s.load.FV);
+      near(s.reactions.BV * s.span, s.load.FV * s.center - s.load.M0);
+      assert.equal(s.segments.length, 7);
+      assert.ok(s.segments.every(segment => segment.L > 0));
+      assert.ok(s.bearingChecks.every(check => check.life >= 48000));
+      assert.ok(s.keys.every(key => key.ok));
+    }
+  }
+});
+
+test('指定不可用电机需明确报错，修改齿轮策略可重新计算', () => {
+  const r = design(tasks[9], {});
+  assert.ok(design(tasks[9], {motor: 'invalid'}).error);
+  const alternate = design(tasks[9], { ranking: 'compact', phi: 0.8, cover: 'embedded' });
+  assert.ok(alternate.gear);
+  assert.equal(alternate.options.phi, 0.8);
+  assert.equal(alternate.housing.coverType, 'embedded');
+});
+
+test('验算第 10 号基准数据，且可锁定已查验的齿轮与轴系', () => {
+  const r = design(tasks[9]);
+  near(r.work.P, 3.2);
+  near(r.work.n, 181.89136353359467);
+  near(r.work.T, 168);
+  assert.equal(r.motor.id, 'Y132M1-6');
+  assert.deepEqual([r.gear.z1, r.gear.z2, r.gear.mn, r.gear.a], [32,169,2,210]);
+  assert.deepEqual([r.housing.sideBolt,r.housing.caseBolt,r.housing.peek.openingL], [14,12,90]);
+  const fixed = design(tasks[9], {motor:r.motor.id,gearChoice:r.gear.id,shaftHigh:r.shafts[0].id,shaftLow:r.shafts[1].id});
+  assert.deepEqual(fixed.shafts.map(s=>s.id),r.shafts.map(s=>s.id));
+});
+
+test('润滑方式、低速轴定位和全轴载荷图联动', () => {
+  for (const task of tasks) {
+    for (const [bearingLub, expected] of [['grease',12],['oil',4]]) {
+      const r=design(task,{bearingLub});
+      for (const s of r.shafts) {
+        assert.equal(s.inset,expected);
+        near(s.span,s.bearing.B+2*(s.wallGap+expected)+s.space);
+        near(s.plot[0].position,0);
+        near(s.plot.at(-1).position,s.length);
+        assert.ok(s.plot[0].torque>0 && s.plot.at(-1).torque===0);
+      }
+      const low=r.shafts[1];
+      near(low.segments[3].L,r.gear.b2-2);
+      near(low.segments[4].L,6);
+      near(low.segments[4].d-low.segments[3].d,6);
+      near(low.xA+low.center,low.segments[3].x-2+r.gear.b2/2);
+    }
+  }
+});
