@@ -11,6 +11,7 @@
     teeth:0, module:0, extraWidth:8, grade:8, errorLimit:3,
     pinion:'integral', hand:'right', locate:'A', shaftPref:'compact', couplingFactor:1.5,
     bearingFactor:1.5, bearingLub:'grease', keyType:'A', capRatio:.85, cover:'flanged',
+    boss:6, clearance:10, trim:1, collar:6, assemblyGap:25, boltRound:"down",
     drumBore:0, oilGoal:.5, hubFactor:0, seal:'skeleton', gearChoice:'auto', shaftHigh:'auto', shaftLow:'auto',
   });
 
@@ -189,7 +190,7 @@
     if (!fastener) return null;
     const [,foot,footCount,footHole,footSpot,footC1,footC2]=fastener;
     const nominal=[6,8,10,12,14,16,20];
-    const sideBolt=nominal.findLast(d=>d<=.75*foot);
+    const sideBolt=opt.boltRound==="up" ? (nominal.find(d=>d>=.75*foot) ?? nominal.at(-1)) : nominal.findLast(d=>d<=.75*foot);
     const caseBolt=nominal.findLast(d=>d<=.6*foot);
     const hardware={6:[7,13,12,10],8:[9,18,15,12],10:[11,22,18,14],12:[13.5,26,20,16],
       14:[15.5,30,22,18],16:[17.5,33,24,20],20:[22,40,28,24]};
@@ -206,7 +207,10 @@
     const peek={coverL,coverB,holeL,holeB,openingL,openingB,peekThick,peekR,peekHole,peekCount,bolt:peekHole===7?6:10};
     const endD = s => opt.cover==='flanged'?s.bearing.D+5*endBolt:roundUp(1.25*s.bearing.D+10,5);
     const covers=[endD(hi),endD(lo)], coverGap=a-(covers[0]+covers[1])/2;
-    const wallToFace=C1+C2+6, radial=roundUp(1.2*base), axial=Math.max(10,base);
+    const wallToFace=C1+C2+opt.boss, radial=roundUp(1.2*base), axial=Math.max(opt.clearance,base);
+    const seatLength=lid+wallToFace;
+    // 嵌入盖暂按外端面齐平，不外加凸缘或调整垫片。
+    const projection=opt.cover==='flanged'?endBolt:0, shim=opt.cover==='flanged'?2:0;
     const bodyWidth=Math.max(hi.space,lo.space)+2*axial;
     const R1=gear.da1/2, R2=gear.da2/2;
     const length=roundUp(a+R1+R2+2*radial,5);
@@ -232,7 +236,7 @@
       || lubricant.find(([,low])=>viscosity<=low) || lubricant.at(-1);
     return {ok:coverSeparate && oilVolume+1e-9>=fillMin,baseRaw,base,lidRaw,lid,flanges,ribs,foot,footCount,footHole,footSpot,
       footC1,footC2,sideBolt,sideHole,sideSpot,C1,C2,caseBolt,caseHole,caseSpot,c1,c2,pinD,endBolt,peek,
-      covers,coverGap,wallToFace,radial,axial,bodyWidth,length,caseLength,coverType:opt.cover,depth,fillMin,
+      covers,coverGap,seatLength,projection,shim,wallToFace,radial,axial,bodyWidth,length,caseLength,coverType:opt.cover,depth,fillMin,
       displaced,oilPlan,sump,oilVolume,down,up,coverSeparate,pinL,liftEye,liftHook,viscosity,oilGrade,viscLow,viscHigh,
       overall:[caseLength+2*footC1,bodyWidth+2*(base+wallToFace),roundUp(up+down+lid+flanges[2],5)],
     };
@@ -241,9 +245,10 @@
   function analyzeShaft(s, gear, housing, work, opt) {
     const { bearing } = s;
     const wallGap = (housing.bodyWidth-s.space)/2, inset=opt.bearingLub==='grease'?12:4;
-    const l4=wallGap+inset, l6=l4, l3=bearing.B, l7=bearing.B;
+    const l4=wallGap+inset, l6=l4, l3=bearing.B-opt.trim, l7=l3;
     const l1=s.bore.J-2;
-    const l2=Math.max(s.coupling.A+4,housing.base+housing.wallToFace+8+2-inset-bearing.B+5);
+    const lx=housing.seatLength-bearing.B-inset;
+    const l2=opt.assemblyGap+housing.projection+housing.shim+lx;
     const sections = s.isHigh ? [
       ['联轴器轴伸',s.bore.d,l1],['密封及过渡段',s.dSeal,l2],['左轴承配合段',bearing.d,l3],
       ['左挡肩 / 套筒段',s.integral?s.dShoulder:bearing.da,l4],['齿轮段',s.dGear,s.space],
@@ -251,8 +256,8 @@
     ] : [
       ['联轴器轴伸',s.bore.d,l1],['密封及过渡段',s.dSeal,l2],
       ['左轴承及套筒段',bearing.d,bearing.B+l4+2],
-      ['大齿轮安装段',s.dGear,s.space-2],['定位轴环',s.dShoulder,6],
-      ['右轴承定位肩',bearing.da,l6-6],['右轴承配合段',bearing.d,l7-1],
+      ['大齿轮安装段',s.dGear,s.space-2],['定位轴环',s.dShoulder,opt.collar],
+      ['右轴承定位肩',bearing.da,l6-opt.collar],['右轴承配合段',bearing.d,l7],
     ];
     let length=0;
     const segments=sections.map(([name,d,L],index) => {
@@ -260,7 +265,8 @@
       length+=L;
       return {index:index+1,name,d,L,x,end:length};
     });
-    const xA=segments[2].x+bearing.B/2, xB=segments[6].x+bearing.B/2;
+    // 高速轴第③段从内侧定位肩反推支点，外端预留不改变跨距。
+    const xA=s.isHigh?segments[2].end-bearing.B/2:segments[2].x+bearing.B/2, xB=segments[6].x+bearing.B/2;
     const span=xB-xA, center=(s.isHigh?segments[4].x:segments[3].x-2)+s.space/2-xA;
     const sign=s.isHigh ? 1 : -1;
     const axialSign=sign*(opt.hand==='right'?1:-1);
@@ -296,9 +302,9 @@
     ];
     const sealSpeed=Math.PI*s.dSeal*s.n/60000;
     const dn=bearing.d*s.n;
-    return {...s,length,segments,xA,xB,span,center,load:{FH,FV,FA,M0,pitchD,armV},
+    return {...s,lx,length,segments,xA,xB,span,center,load:{FH,FV,FA,M0,pitchD,armV},
       reactions:{AH,BH,AV,BV},alpha,sigmaAllow,checks,worst,plot,bearingChecks,wallGap,inset,T,sealSpeed,dn,
-      ok:worst.sigma<=sigmaAllow && bearingChecks.every(check=>check.ok) && sealSpeed<=(opt.seal==='felt'?4:10)};
+      ok:lx>=0 && segments.every(seg=>seg.L>0) && worst.sigma<=sigmaAllow && bearingChecks.every(check=>check.ok) && sealSpeed<=(opt.seal==='felt'?4:10)};
   }
 
   function packages(gear, kinetic, motor, work, opt) {
@@ -315,6 +321,8 @@
     }
     const bearingScore = p => Math.min(...p.shafts.flatMap(s=>s.bearingChecks.map(c=>c.life)));
     result.sort((a,b) => {
+      const exceptions=p=>p.shafts.filter(s=>s.bearing.d-s.dSeal>3).length;
+      if(exceptions(a)!==exceptions(b)) return exceptions(a)-exceptions(b);
       const size=p=>p.shafts.reduce((sum,s)=>sum+s.bearing.d+s.bore.d,0);
       return opt.shaftPref==='life' ? bearingScore(b)-bearingScore(a) || size(a)-size(b) : size(a)-size(b);
     });

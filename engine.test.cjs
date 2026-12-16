@@ -70,3 +70,31 @@ test('润滑方式、低速轴定位和全轴载荷图联动', () => {
     }
   }
 });
+
+test('第 10 号表 5-1 预计算及两轴的七段长度',()=>{
+  const {housing:h,shafts:[hi,lo]}=design(tasks[9]);
+  assert.deepEqual([h.wallToFace,h.seatLength,h.bodyWidth],[46,54,95]);
+  assert.deepEqual(hi.segments.map(x=>x.L),[58,59,17,22,75,22,17]);
+  assert.deepEqual(lo.segments.map(x=>x.L),[82,57,48,65,6,20,19]);
+  assert.deepEqual([hi.span,lo.span,hi.length,lo.length],[137,139,270,297]);
+  const up=design(tasks[9],{boltRound:'up'});
+  assert.equal(up.housing.sideBolt,16);
+  assert.equal(up.housing.seatLength,58);
+  assert.equal(up.shafts[0].segments[1].L,63);
+});
+
+test('42 题轴承座外伸影响密封段，缩短配合段不改变支点跨度',()=>{
+  for (const task of tasks) {
+    const base=design(task);
+    const alt=design(task,{boss:8,trim:2});
+    for (const [i,s] of alt.shafts.entries()) {
+      const prev=base.shafts[i];
+      near(s.lx,alt.housing.seatLength-s.bearing.B-s.inset);
+      near(s.segments[1].L,prev.segments[1].L+2);
+      near(s.span,prev.span);
+      near(s.center,s.span/2);
+      near(s.segments[6].L,s.bearing.B-2);
+      near(s.xB,s.segments[6].x+s.bearing.B/2);
+    }
+  }
+});
