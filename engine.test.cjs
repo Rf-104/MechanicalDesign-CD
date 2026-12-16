@@ -98,3 +98,25 @@ test('42 题轴承座外伸影响密封段，缩短配合段不改变支点跨�
     }
   }
 });
+
+test('例 10-1 中值选材与例 10-2 斜齿轮许用应力，保留原两组插值方案',()=>{
+  for(const task of tasks){
+    const g=design(task).gear;
+    assert.deepEqual([g.mat1.name,g.mat1.hb,g.mat1.H,g.mat1.F],['45钢调质',240,585,445]);
+    assert.deepEqual([g.mat2.name,g.mat2.hb,g.mat2.H,g.mat2.F],['45钢正火',190,375,310]);
+    assert.deepEqual([g.zH0,g.H0],[2.5,375]);
+    assert.ok(g.d1>=g.dMin);
+    assert.deepEqual([g.H1,g.H2,g.H,g.F1,g.F2],[585,375,461.25,356,248]);
+    assert.ok(g.sigmaH<=g.H && g.sigmaF1<=g.F1 && g.sigmaF2<=g.F2);
+    for(const [material,H,F1] of [['45',591.685393258427,373.9325842696629],['40Cr',651.3833251913369,484.8695652173913]]){
+      const old=design(task,{material}).gear;
+      assert.deepEqual([old.mat1.hb,old.mat2.hb,old.mat2.name],[270,230,'45钢调质']);
+      near(old.H0,Math.min(old.H1,old.H2));
+      near(old.zH0,2.5);
+      near(old.H,H);
+      near(old.F1,F1);
+      near(old.F2,348.76404494382024);
+    }
+  }
+  near(design(tasks[9]).gear.dMin,58.12669350045169);
+});

@@ -7,7 +7,7 @@
   const roundUp = (value, step = 1) => Math.ceil((value - 1e-9) / step) * step;
   const defaults = Object.freeze({
     etaC:.99,etaB:.99,etaG:.97,etaDrum:.96, hoursShift:8, motor:'auto',
-    ranking:'course', material:'45', K:1.5, phi:1, beta0:15, minA:150, stepA:5,
+    ranking:'course', material:'textbook', K:1.5, phi:1, beta0:15, minA:150, stepA:5,
     teeth:0, module:0, extraWidth:8, grade:8, errorLimit:3,
     pinion:'integral', hand:'right', locate:'A', shaftPref:'compact', couplingFactor:1.5,
     bearingFactor:1.5, bearingLub:'grease', keyType:'A', capRatio:.85, cover:'flanged',
@@ -23,10 +23,10 @@
     return a.slice(1).map((value,i) => value + (b[i+1] - value) * (x-a[0])/(b[0]-a[0]));
   }
 
-  function materialValues(type, hardness) {
+  function materialValues(type, hardness, midpoint=false) {
     const m = materials[type];
-    const t = (hardness-m.hardness[0])/(m.hardness[1]-m.hardness[0]);
-    return { name:m.name, hb:hardness, H:m.H[0]+(m.H[1]-m.H[0])*t, F:m.F[0]+(m.F[1]-m.F[0])*t };
+    const t = midpoint ? 0.5 : (hardness-m.hardness[0])/(m.hardness[1]-m.hardness[0]);
+    return { name:m.name, hb:hardness, ranges:m, midpoint, H:m.H[0]+(m.H[1]-m.H[0])*t, F:m.F[0]+(m.F[1]-m.F[0])*t };
   }
 
   function region(beta) {
@@ -47,12 +47,16 @@
     const i0 = motor.n/work.n;
     const T = 9.55e6*work.Pd*opt.etaC/motor.n;
     const K = opt.K, phi = opt.phi, beta0 = rad(opt.beta0), ZE = 189.8;
-    const [mat1,mat2] = [materialValues(opt.material,270),materialValues('45',230)];
+    // 例 10-1、10-2 分别选定近中值硬度和疲劳极限中值。
+    const [mat1,mat2] = opt.material==='textbook'
+      ? [materialValues('45',240,true),materialValues('45N',190,true)]
+      : [materialValues(opt.material,270),materialValues('45',230)];
     const SH = 1, SF = 1.25;
     const H1 = mat1.H/SH, H2 = mat2.H/SH;
     const H = Math.min((H1+H2)/2,1.23*H2), F1 = mat1.F/SF, F2 = mat2.F/SF;
-    const zH0 = region(beta0), zB0 = Math.sqrt(Math.cos(beta0));
-    const dMin = Math.cbrt(2*K*T/phi*(i0+1)/i0*(ZE*zH0*zB0/H)**2);
+    // 初算按表 10-9 选取区域系数与许用应力，定型后按实际螺旋角校核。
+    const H0 = Math.min(H1,H2), zH0 = 2.5, zB0 = Math.sqrt(Math.cos(beta0));
+    const dMin = Math.cbrt(2*K*T/phi*(i0+1)/i0*(ZE*zH0*zB0/H0)**2);
     const candidates = [];
     const counts = { examined:0, angle:0, velocity:0, contact:0, bending:0, geometry:0, passed:0 };
     const minTeeth = opt.teeth || 20, maxTeeth = opt.teeth || 40;
@@ -90,7 +94,7 @@
           candidates.push({
             id:`${motor.id}-${z1}-${z2}-${mn}-${a}`, z1,z2,i,speedError,mn,a,aInit,beta,angle,d1,d2,da1,da2,df1,df2,ha,hf,
             b1,b2,v,vLimit,zH,zB,ZE,sigmaH,sigmaF1,sigmaF2,zv1,zv2,yF1,yF2,yS1,yS2,db1,db2,at,
-            transverse,overlap, mat1,mat2,H1,H2,H,F1,F2,SH,SF, T,dMin,mnEstimate:dMin*Math.cos(beta0)/z1,zH0,zB0,
+            transverse,overlap, mat1,mat2,H1,H2,H0,H,F1,F2,SH,SF, T,dMin,mnEstimate:dMin*Math.cos(beta0)/z1,zH0,zB0,
             margin:Math.min(H/sigmaH,F1/sigmaF1,F2/sigmaF2), force:{Ft,Fr,Fa,Fn:Ft/(Math.cos(rad(20))*Math.cos(beta))},
           });
         }

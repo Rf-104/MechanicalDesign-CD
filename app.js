@@ -129,7 +129,11 @@
     ])];
     let body=block('齿轮设计选择',[
       select('方案优先项','ranking',[['course','课程示例：mₙ 2、z₁ 取近 32'],['compact','中心距较小'],['margin','齿轮强度余量较大']]),
-      select('小齿轮材料','material',[['45','45 钢调质，270 HBS'],['40Cr','40Cr 调质，270 HBS']]),
+      select('齿轮选材（小轮 / 大轮）','material',[
+        ['textbook','课程 · 45 钢调质 / 45 钢正火'],
+        ['45','原方案 · 双轮 45 钢调质'],
+        ['40Cr','原方案 · 40Cr 调质 / 45 钢调质'],
+      ]),
       select('载荷系数 K','K',values(1.2,1.3,1.4,1.5,1.6)),
       select('齿宽系数 φd','phi',values(.8,.9,1,1.1,1.2,1.3,1.4)),
       select('初选螺旋角 β₀','beta0',values(8,10,12,15,18,20)),
@@ -147,15 +151,19 @@
     if(!g) return heading(3,body+incomplete('当前条件下无齿轮方案。请调整相关选项。'));
     const force=g.force;
     body+=`<h3>4.1 材料、许用应力与初算</h3>
-      ${table(['齿轮','材料与热处理','硬度 / HBS','接触疲劳极限 / MPa','弯曲疲劳极限 / MPa'],[
-        ['小齿轮',g.mat1.name,g.mat1.hb,n(g.mat1.H),n(g.mat1.F)],['大齿轮',g.mat2.name,g.mat2.hb,n(g.mat2.H),n(g.mat2.F)],
-      ])}
-      <p class="muted">硬度按课程默认方案取值，疲劳极限在教材表 10-1 的硬度区间内线性插值。许用应力采用 §10.4 的课程简化式。计算循环数用于记录工况。</p>
+      <p>${g.mat1.midpoint?'课程方案按《机械设计基础》例 10-1（第 164～165 页）选取接近区间中值的硬度，接触和弯曲疲劳极限分别取区间中值。例 10-2（第 170 页）沿用这组数据，用于定型后的斜齿轮校核。':'原方案保留 270 / 230 HBS 的硬度组合，疲劳极限按表 10-1 的硬度区间作线性插值估算。'}</p>
+      ${table(['齿轮','材料与热处理','硬度范围 → 选取 / HBS','接触疲劳极限 / MPa','弯曲疲劳极限 / MPa'],[g.mat1,g.mat2].map((mat,i)=>{
+        const {hardness,H,F}=mat.ranges;
+        const limit=(range,result)=>mat.midpoint?`(${range.join(' + ')}) / 2 = ${n(result)}`:`${range.join('～')} → ${n(result)}`;
+        return [i?'大齿轮':'小齿轮',mat.name,`${hardness.join('～')} → ${mat.hb}`,limit(H,mat.H),limit(F,mat.F)];
+      }))}
+      <p class="muted">硬度差为 ${g.mat1.hb} − ${g.mat2.hb} = ${g.mat1.hb-g.mat2.hb} HBS，符合 20～50 HBS 的推荐范围。按表 10-3 一般可靠度取 Sʜ = ${g.SH}，Sꜰ = ${g.SF}。循环数用于记录工况。</p>
       ${eq([
         ['循环数 N₁、N₂',`N₁ = 60 × ${m.n} × ${r.work.life} = ${n(60*m.n*r.work.life,0)}；N₂ = N₁ / ${n(g.i,6)} = ${n(60*m.n*r.work.life/g.i,0)}`],
-        ['许用接触应力',`[σH₁] = ${n(g.mat1.H)} / ${g.SH} = ${n(g.H1)}；[σH₂] = ${n(g.mat2.H)} / ${g.SH} = ${n(g.H2)}；[σH] = min{(${n(g.H1)} + ${n(g.H2)})/2, 1.23 × ${n(g.H2)}} = ${n(g.H)} MPa`],
+        ['许用接触应力',`[σH₁] = ${n(g.mat1.H)} / ${g.SH} = ${n(g.H1)}；[σH₂] = ${n(g.mat2.H)} / ${g.SH} = ${n(g.H2)} MPa`],
+        ['初算取值（表 10-9）',`Zʜ = ${g.zH0}；[σH] = min{[σH₁], [σH₂]} = min{${n(g.H1)}, ${n(g.H2)}} = ${n(g.H0)} MPa`],
         ['许用弯曲应力',`[σF₁] = ${n(g.mat1.F)} / ${g.SF} = ${n(g.F1)}；[σF₂] = ${n(g.mat2.F)} / ${g.SF} = ${n(g.F2)} MPa`],
-        ['接触强度初算直径',`d₁ₘᵢₙ = ∛{(2KT₁/φd) × (i₀+1)/i₀ × (ZᴇZʜZᵦ/[σH])²} = ∛{(2×${o.K}×${n(g.T)}/${o.phi}) × (${n(m.i0,5)}+1)/${n(m.i0,5)} × (${g.ZE}×${n(g.zH0,4)}×${n(g.zB0,4)}/${n(g.H)})²} = ${n(g.dMin,3)} mm`],
+        ['接触强度初算直径',`d₁ₘᵢₙ = ∛{(2KT₁/φd) × (i₀+1)/i₀ × (ZᴇZʜZᵦ/[σH])²} = ∛{(2×${o.K}×${n(g.T)}/${o.phi}) × (${n(m.i0,5)}+1)/${n(m.i0,5)} × (${g.ZE}×${n(g.zH0,4)}×${n(g.zB0,4)}/${n(g.H0)})²} = ${n(g.dMin,3)} mm`],
         ['法向模数初算',`mₙ₀ = d₁ₘᵢₙ cos β₀ / z₁ = ${n(g.dMin,3)} × cos ${o.beta0}° / ${g.z1} = ${n(g.mnEstimate,3)} mm；按课件 mₙ ≥ 2 mm，从标准系列选 ${g.mn} mm`],
       ])}
       <h3>齿数、中心距与基本几何</h3>
@@ -178,6 +186,7 @@
         ['当量齿数',`zᵥ₁ = z₁ / cos³β = ${n(g.zv1,4)}；zᵥ₂ = z₂ / cos³β = ${n(g.zv2,4)}`],
         ['齿形与应力修正',`表10-6 插值 (YFa₁,YSa₁) = (${n(g.yF1,4)},${n(g.yS1,4)})；(YFa₂,YSa₂) = (${n(g.yF2,4)},${n(g.yS2,4)})`],
         ['区域与螺旋角系数',`βᵦ = asin(sin β cos αₙ)；Zʜ = √[2cos βᵦ/(sin αₜ cos αₜ)] = ${n(g.zH,4)}；Zᵦ = √cos β = ${n(g.zB,4)}；Zᴇ = ${g.ZE} √MPa`],
+        ['校核许用接触应力',`[σH] = min{(${n(g.H1)} + ${n(g.H2)})/2, 1.23 × ${n(g.H2)}} = min{${n((g.H1+g.H2)/2)}, ${n(1.23*g.H2)}} = ${n(g.H)} MPa`],
         ['齿面接触应力',`σH = ${g.ZE}×${n(g.zH,4)}×${n(g.zB,4)} × √{2×${o.K}×${n(g.T)}/(${g.b2}×${n(g.d1,4)}²) × (${n(g.i,6)}+1)/${n(g.i,6)} } = ${n(g.sigmaH)} ≤ ${n(g.H)} MPa`],
         ['小齿轮弯曲应力',`σF₁ = 2×${o.K}×${n(g.T)}×${n(g.yF1,4)}×${n(g.yS1,4)} / (${g.b2}×${n(g.d1,4)}×${g.mn}) = ${n(g.sigmaF1)} ≤ ${n(g.F1)} MPa`],
         ['大齿轮弯曲应力',`σF₂ = 2×${o.K}×${n(g.T)}×${n(g.yF2,4)}×${n(g.yS2,4)} / (${g.b2}×${n(g.d1,4)}×${g.mn}) = ${n(g.sigmaF2)} ≤ ${n(g.F2)} MPa`],
@@ -310,7 +319,7 @@
         ]),s.checks.indexOf(s.worst))}
         <h4>${sub}.6 确定轴的结构</h4>
         ${eq([['七段长度合计',`L总 = ${s.segments.map(seg=>seg.L).join(' + ')} = ${s.length} mm`]])}
-        <p>轴总长为 <strong>${n(s.length)} mm</strong>。材料采用 45 钢调质，按课程许用弯曲应力法完成初步强度校核。</p>`;
+        <p>轴总长为 <strong>${n(s.length)} mm</strong>。${s.integral?'整体齿轮轴随小齿轮选用'+r.gear.mat1.name:'轴采用 45 钢调质'}，按课程许用弯曲应力法完成初步强度校核。</p>`;
     }).join('');
     return heading(4,prep+controls+body,'教师课件第 25–40 页、《机械设计基础》第 2 版 §14.2 与《机械设计课程设计》第 5 版表 5-1、第 25～27 页及表 13-7。');
   }
@@ -405,7 +414,7 @@
         ['大齿轮浸油排量',`V排 = b₂[R² arccos((R−h₀)/R) − (R−h₀)√(2Rh₀−h₀²)] / 10⁶；R = ${n(R,4)}、h₀ = ${h.depth}、b₂ = ${g.b2} mm → V排 = ${n(h.displaced,5)} L`],
         ['油池深度及有效油量',`齿顶到底面 s = max[40,([V]+V排)×10⁶/Aₒ−h₀] 向上取 5 mm 倍数 = ${h.sump} mm；V估 = ${n(h.oilPlan)}×(${h.sump}+${h.depth})/10⁶−${n(h.displaced,5)} = ${n(h.oilVolume,4)} ≥ ${n(h.fillMin,4)} L`],
       ])}
-      <p>按表 15-1 调质钢齿面的圆周速度分档，50 °C 推荐运动黏度为 ${h.viscosity} mm²/s。结合任务书中等冲击工况，按表 15-3 暂取 CKD${h.oilGrade} 闭式齿轮油，其 50 °C 黏度为 ${h.viscLow}～${h.viscHigh} mm²/s。最终牌号按实际油温复核。油池容积按矩形包络的 90% 估计。</p>
+      <p>按表 15-1 中小齿轮调质钢齿面的圆周速度分档，50 °C 推荐运动黏度为 ${h.viscosity} mm²/s。结合任务书中等冲击工况，按表 15-3 暂取 CKD${h.oilGrade} 闭式齿轮油，其 50 °C 黏度为 ${h.viscLow}～${h.viscHigh} mm²/s。最终牌号按实际油温复核。油池容积按矩形包络的 90% 估计。</p>
       ${table(['轴处','速度因数 dn / (mm·r/min)','轴承润滑','密封线速度 / (m/s)','油封与安装尺寸 / mm'],pair.map(s=>{
         const d=s.dSeal, f=felt[d];
         return [s.name,`${s.bearing.d} × ${n(s.n,3)} = ${n(s.dn,0)}`,o.bearingLub==='grease'?'通用锂基脂 2 号、设挡油件':'油润滑、设回油或导油结构',
