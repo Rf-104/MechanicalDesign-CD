@@ -115,8 +115,8 @@
     return { candidates, counts };
   }
 
-  function shaftPowers(motor, work, gear, opt) {
-    const n2 = motor.n/gear.i;
+  function shaftPowers(motor, work, ratio, opt) {
+    const n2 = motor.n/ratio;
     return [
       ['电动机轴',motor.n,work.Pd], ['Ⅰ 高速轴',motor.n,work.Pd*opt.etaC],
       ['Ⅱ 低速轴',n2,work.Pd*opt.etaC*opt.etaB*opt.etaG],
@@ -378,23 +378,25 @@
     if (!testing.length) return {...partial,error:'当前电机选项无解。需要同时满足额定功率及课件推荐传动比 3～6。'};
     let fallback;
     for (const motor of testing) {
+      // 课件第 17 页：选定电机即可列出初算表，无需预先确定齿数。
+      const preliminary=shaftPowers(motor,work,motor.i0,options);
       const {candidates,counts}=gearCandidates(motor,work,options);
-      fallback??={...partial,motor,candidates,counts};
+      fallback??={...partial,motor,preliminary,candidates,counts};
       const trial=options.gearChoice==='auto'?candidates:candidates.filter(g=>g.id===options.gearChoice);
       let firstGear;
       for (const gear of trial) {
-        const kinematics=shaftPowers(motor,work,gear,options);
+        const kinematics=shaftPowers(motor,work,gear.i,options);
+        const actualV=Math.PI*D*kinematics[3].n/60000;
         const choices=packages(gear,kinematics,motor,work,options);
-        firstGear??={gear,kinematics,choices};
+        firstGear??={gear,kinematics,actualV,choices};
         const chosen=choices.find(p=>(options.shaftHigh==='auto'||p.shafts[0].id===options.shaftHigh) &&
           (options.shaftLow==='auto'||p.shafts[1].id===options.shaftLow));
         if (!chosen) continue;
         const {housing,shafts}=chosen;
-        return {...partial,motor,gear,kinematics,shafts,housing,candidates,counts,choices,
-          actualV:Math.PI*D*kinematics[2].n/60000,
+        return {...partial,motor,preliminary,gear,kinematics,actualV,shafts,housing,candidates,counts,choices,
           gearBody:gear.da2>=160 && gear.da2<=500?'腹板式':gear.da2<160?'实心式':'轮体结构按装配图确定'};
       }
-      if (firstGear && !fallback.gear) fallback={...fallback,motor,candidates,counts,...firstGear};
+      if (firstGear && !fallback.gear) fallback={...fallback,motor,preliminary,candidates,counts,...firstGear};
     }
     return {...fallback,error:fallback.gear
       ? '齿轮已算出。当前轴系、联轴器或端盖组合无满足条件的方案，可切换齿轮方案、轴系选型或端盖型式。'

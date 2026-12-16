@@ -164,3 +164,27 @@ test('42 题 · 例 10-2、图示轴段、表 14-4、表 5-1 联合约束',()=>{
   near(r.gear.a,210);
   near(r.shafts[0].sigmaAllow,70);
 });
+
+test('课件第 17 页用理论传动比初算，齿数确定后按实际速比校核',()=>{
+  for(const task of tasks){
+    const r=design(task);
+    for(const j of [2,3]){
+      const before=r.preliminary[j], after=r.kinematics[j];
+      near(before.n,r.motor.n/r.motor.i0);
+      near(before.n,r.work.n);
+      near(before.T,9550*before.P/r.work.n);
+      near(after.n,r.motor.n*r.gear.z1/r.gear.z2);
+      near(after.P,before.P);
+      near(after.T,9550*after.P/after.n);
+    }
+    near(r.shafts[1].n,r.kinematics[2].n);
+    near(r.actualV,Math.PI*task.D*r.kinematics[3].n/60000);
+    near(r.gear.speedError,(r.actualV/task.V-1)*100);
+  }
+  const r=design(tasks[9]);
+  near(r.preliminary[2].n,181.89136353359467);
+  near(r.kinematics[2].n,181.77514792899407);
+  const noGear=design(tasks[9],{gearChoice:'invalid',motor:r.motor.id});
+  assert.ok(noGear.error && !noGear.gear);
+  assert.deepEqual(noGear.preliminary,r.preliminary);
+});

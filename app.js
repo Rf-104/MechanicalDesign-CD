@@ -98,7 +98,7 @@
   }
 
   function power(r) {
-    const {work:w,options:o,motor:m,gear:g,kinematics:k}=r;
+    const {work:w,options:o,motor:m,preliminary:k}=r;
     const controls=block('电机与效率选择',[
       select('电动机','motor',[['auto','自动 · 功率与机座优先'],...r.motorRows.map(row=>[row.id,`${row.id} · ${row.P} kW${row.ok?'':'（条件不符）'}`])]),
       select('联轴器 ηc','etaC',values(.98,.99,.995)),
@@ -120,18 +120,17 @@
     if(m) {
       body+=`<h3>选定电机与安装尺寸</h3>`;
       body+=eq([
-        ['理论传动比',`i₀ = nₘ / n𝑤 = ${m.n} / ${n(w.n,3)} = ${n(m.i0,5)}`],
+        ['理论传动比',`i₀ = nₘ / n𝑤 = ${m.n} / ${n(w.n,3)} = ${n(m.i0,6)}`],
         ['额定功率余量',`Pₙ − P𝑑 = ${m.P} − ${n(w.Pd,3)} = ${n(m.P-w.Pd,3)} kW`],
       ]);
       body+=table(['轴伸 d × E / mm','中心高 H / mm','底脚孔距 A × B / mm','轴肩到孔线 C / mm','安装孔直径 / mm','总长 / mm'],
         [[dims(m.d,m.E),m.H,dims(m.A,m.B),m.C,m.hole,m.L]]);
     }
-    if(k&&g) {
-      const actualV=Math.PI*w.D*k[2].n/60000;
-      body+=`<h3>各轴运动与动力参数</h3>${eq([
-        ['实际输出转速',`nⅡ = nⅢ = nⅠ / i = ${m.n} / ${n(g.i,6)} = ${n(k[2].n,3)} r/min`],
-        ['实际带速',`Vₐ = πDnⅢ / 60000 = π × ${w.D} × ${n(k[3].n,3)} / 60000 = ${n(actualV,5)} m/s`],
-        ['带速相对偏差',`δᵥ = (Vₐ / V − 1) × 100% = (${n(actualV,5)} / ${w.V} − 1) × 100% = ${n(g.speedError,4)}%`],
+    if(k) {
+      body+=`<h3>各轴运动与动力参数</h3>
+      <p class="muted">按课件第 16～17 页，采用理论传动比 i₀ 初算转速与转矩。第 4 章确定齿数后再验算实际带速。</p>
+      ${eq([
+        ['各轴转速计算',`nⅠ = nₘ = ${m.n} r/min；nⅡ = nⅠ / i₀ = ${m.n} / ${n(m.i0,6)} = ${n(k[2].n,3)} r/min；nⅢ = nⅡ = ${n(k[3].n,3)} r/min`],
         ['高速轴功率',`PⅠ = P𝑑ηc = ${n(w.Pd,5)} × ${o.etaC} = ${n(k[1].P,4)} kW`],
         ['低速轴功率',`PⅡ = PⅠηbηg = ${n(k[1].P,5)} × ${o.etaB} × ${o.etaG} = ${n(k[2].P,4)} kW`],
         ['卷筒轴功率',`PⅢ = PⅡηbηc = ${n(k[2].P,5)} × ${o.etaB} × ${o.etaC} = ${n(k[3].P,4)} kW`],
@@ -139,7 +138,7 @@
       ])}${table(['轴号','转速 / (r/min)','输入功率 / kW','T = 9550P/n / (N·m)'],k.map(row=>[
         row.name,n(row.n,3),n(row.P,4),`9550 × ${n(row.P,5)} / ${n(row.n,3)} = ${n(row.T,3)}`,
       ]))}`;
-    } else body+=incomplete('实际轴速及轴转矩需要先确定齿轮。');
+    } else body+=incomplete('选定电动机后即可按理论传动比计算各轴参数。');
     return heading(2,body,'教师课件第 13–17 页与《机械设计课程设计》第 5 版表 2-1、2-2、16-1、16-2。');
   }
 
@@ -198,18 +197,29 @@
       <p class="muted">${o.initial==='legacy'?'旧版仅用于对照，按表 10-9 的区域系数和较小许用值，保留螺旋角系数。':'例 10-2，表 10-10 第（2）步。按式（10-17）初算分度圆直径。'}</p>
       ${eq([
         ['小齿轮转矩',`T₁ = 9.55 × 10⁶ × ${n(r.work.Pd*o.etaC,5)} / ${m.n} = ${n(g.T)} N·mm`],
-        ['循环数 N₁、N₂',`N₁ = 60 × ${m.n} × ${r.work.life} = ${n(60*m.n*r.work.life,0)}；N₂ = N₁ / ${n(g.i,6)} = ${n(60*m.n*r.work.life/g.i,0)}`],
         ['许用接触应力',`[σH₁] = ${n(g.mat1.H)} / ${g.SH} = ${n(g.H1)}；[σH₂] = ${n(g.mat2.H)} / ${g.SH} = ${n(g.H2)} MPa`],
         ['初选系数',`Zʜ = ${n(g.zH0,4)}；Zᵦ = √(cos ${o.beta0}°) = ${n(g.zB0,4)}；Zᴇ = ${g.ZE} √MPa`],
         o.initial==='legacy'?['旧版初算对照',`[σH] = min{${n(g.H1)}, ${n(g.H2)}} = ${n(g.H0)} MPa`]:
           ['例 10-2 初算',`[σH] = min{(${n(g.H1)} + ${n(g.H2)})/2, 1.23 × ${n(g.H2)}} = min{${n((g.H1+g.H2)/2)}, ${n(1.23*g.H2)}} = ${n(g.H0)} MPa`],
         ['许用弯曲应力',`[σF₁] = ${n(g.mat1.F)} / ${g.SF} = ${n(g.F1)}；[σF₂] = ${n(g.mat2.F)} / ${g.SF} = ${n(g.F2)} MPa`],
-        ['接触强度初算直径',`d₁ₘᵢₙ = ∛{(2KT₁/φd) × (i₀+1)/i₀ × (ZᴇZʜZᵦ/[σH])²} = ∛{(2×${o.K}×${n(g.T)}/${o.phi}) × (${n(m.i0,5)}+1)/${n(m.i0,5)} × (${g.ZE}×${n(g.zH0,4)}×${n(g.zB0,4)}/${n(g.H0)})²} = ${n(g.dMin,3)} mm`],
-        ['整数齿数与实际速比',`z₂ = round(i₀z₁) = round(${n(m.i0,5)} × ${g.z1}) = ${g.z2}；i = z₂ / z₁ = ${g.z2} / ${g.z1} = ${n(g.i,6)}`],
-        ['法向模数初算',`mₙ₀ = d₁ₘᵢₙ cos β₀ / z₁ = ${n(g.dMin,3)} × cos ${o.beta0}° / ${g.z1} = ${n(g.mnEstimate,3)} mm；按课件 mₙ ≥ 2 mm，从标准系列选 ${g.mn} mm`],
+        ['接触强度初算直径',`d₁ₘᵢₙ = ∛{(2KT₁/φd) × (i₀+1)/i₀ × (ZᴇZʜZᵦ/[σH])²} = ∛{(2×${o.K}×${n(g.T)}/${o.phi}) × (${n(m.i0,6)}+1)/${n(m.i0,6)} × (${g.ZE}×${n(g.zH0,4)}×${n(g.zB0,4)}/${n(g.H0)})²} = ${n(g.dMin,3)} mm`],
+        ['整数齿数与实际速比',`z₂ = round(i₀z₁) = round(${n(m.i0,6)} × ${g.z1}) = ${g.z2}；i = z₂ / z₁ = ${g.z2} / ${g.z1} = ${n(g.i,6)}`],
       ])}
-      <h3>齿数、中心距与基本几何</h3>
+      <h3>齿数圆整后的转速与带速验算</h3>
       ${eq([
+        ['实际输出转速',`nⅡ = nⅢ = nⅠ / i = ${m.n} / ${n(g.i,6)} = ${n(r.kinematics[2].n,3)} r/min`],
+        ['实际带速',`Vₐ = πDnⅢ / 60000 = π × ${r.work.D} × ${n(r.kinematics[3].n,3)} / 60000 = ${n(r.actualV,5)} m/s`],
+        ['带速相对偏差',`δᵥ = (Vₐ / V − 1) × 100% = (${n(r.actualV,5)} / ${r.work.V} − 1) × 100% = ${n(g.speedError,4)}%；|δᵥ| ≤ ${o.errorLimit}%`],
+        ['循环数 N₁、N₂',`N₁ = 60 × ${m.n} × ${r.work.life} = ${n(60*m.n*r.work.life,0)}；N₂ = N₁ / ${n(g.i,6)} = ${n(60*m.n*r.work.life/g.i,0)}`],
+      ])}
+      <p class="muted">功率沿用第 3 章的传动效率计算结果。低速轴和卷筒轴按实际传动比 i 修正转速与转矩，后续轴系校核采用修正值。</p>
+      ${table(['轴号','初算转速 / (r/min)','实际转速 / (r/min)','初算转矩 / (N·m)','修正转矩 9550P/n / (N·m)'],[2,3].map(j=>{
+        const before=r.preliminary[j], after=r.kinematics[j];
+        return [after.name,n(before.n,3),n(after.n,3),n(before.T,3),`9550 × ${n(after.P,5)} / ${n(after.n,3)} = ${n(after.T,3)}`];
+      }))}
+      <h3>法向模数、中心距与基本几何</h3>
+      ${eq([
+        ['法向模数初算',`mₙ₀ = d₁ₘᵢₙ cos β₀ / z₁ = ${n(g.dMin,3)} × cos ${o.beta0}° / ${g.z1} = ${n(g.mnEstimate,3)} mm；按课件 mₙ ≥ 2 mm，从标准系列选 ${g.mn} mm`],
         ['中心距',`a₀ = mₙ(z₁+z₂)/(2cos β₀) = ${g.mn} × (${g.z1}+${g.z2})/(2cos ${o.beta0}°) = ${n(g.aInit,3)} mm；按 ${o.stepA} mm 步长筛得 a = ${g.a} mm`],
         ['工作螺旋角',`β = arccos[mₙ(z₁+z₂)/(2a)] = arccos[${g.mn}×(${g.z1}+${g.z2})/(2×${g.a})] = ${n(g.angle,4)}°`],
         ['实际分度圆直径',`d₁ = ${g.mn}×${g.z1}/cos ${n(g.angle,4)}° = ${n(g.d1,4)}；d₂ = ${g.mn}×${g.z2}/cos ${n(g.angle,4)}° = ${n(g.d2,4)} mm`],
