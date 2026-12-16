@@ -164,10 +164,10 @@
         for (const [i,sign] of [[0,1],[1,-1]]) {
           const x=w*(i===0?.25:.75), y=h*.5;
           arrow(c,x,y,x,y+30*sign,teal);
-          arrow(c,x,y,x+36*sign*(result.options.hand==='right'?1:-1),y,'#875889');
+          arrow(c,x,y,x+36*sign*result.options.rotation*(result.options.hand==='right'?1:-1),y,'#875889');
           text(c,'Fr',x+8,y+30*sign,ink);
-          text(c,'Fa',x+36*sign*(result.options.hand==='right'?1:-1),y-7,ink,'center');
-          text(c,i===0?'⊙ Ft':'⊗ Ft',x,y+5,ink,'center');
+          text(c,'Fa',x+36*sign*result.options.rotation*(result.options.hand==='right'?1:-1),y-7,ink,'center');
+          text(c,(i===0)===(result.options.rotation===1)?'⊙ Ft':'⊗ Ft',x,y+5,ink,'center');
           text(c,i===0?'主动小齿轮':'从动大齿轮',x,h-8,ink,'center');
         }
       }

@@ -202,3 +202,16 @@ figcaption { margin: 6px 0 0; }
 #usage-notice form {text-align:right}
 #usage-notice::backdrop {background:#122c29a6}
 @media print {#usage-notice {display:none!important}.math-step {font-size:11pt;overflow:visible}}
+
+.axial-load {
+  display: flex; justify-content: space-between; align-items: center; gap: 8px;
+  font: 600 14px/1.5 var(--mono); color: var(--deep);
+  background: var(--light); padding: 12px; border-block: 1px solid var(--line);
+  text-align: center; break-inside: avoid;
+}
+.axial-load span { color: var(--teal); }
+@media(max-width:540px) { .axial-load { padding: 8px 3px; font-size: 11px; } }
+.field .choice-source { font-size: 11px; font-weight: 400; color: var(--teal); line-height: 1.4; }
+@media (min-width: 760px) {
+  .field:is([for="opt-material"],[for="opt-ranking"],[for="opt-gearChoice"],[for="opt-rotation"]) { grid-column: span 2; }
+}

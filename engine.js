@@ -7,11 +7,11 @@
   const roundUp = (value, step = 1) => Math.ceil((value - 1e-9) / step) * step;
   const defaults = Object.freeze({
     etaC:.99,etaB:.99,etaG:.97,etaDrum:.96, hoursShift:8, motor:'auto',
-    ranking:'course', material:'textbook', K:1.5, phi:1, beta0:15, minA:150, stepA:5,
+    ranking:'course', material:'textbook', K:1.5, phi:1, beta0:15, minA:150, stepA:1, initial:'helical', rotation:1,
     teeth:0, module:0, extraWidth:8, grade:8, errorLimit:3,
-    pinion:'integral', hand:'right', locate:'A', shaftPref:'compact', couplingFactor:1.5,
+    pinion:'integral', hand:'right', locate:'auto', shaftPref:'compact', couplingFactor:1.5,
     bearingFactor:1.5, bearingLub:'grease', keyType:'A', capRatio:.85, cover:'flanged',
-    boss:6, clearance:10, trim:1, collar:6, assemblyGap:25, boltRound:"down",
+    boss:6, clearance:10, layout:"teacher", trim:1, collar:15, assemblyGap:30, keyFactor:1.04, boltRound:"down",
     drumBore:0, oilGoal:.5, hubFactor:0, seal:'skeleton', gearChoice:'auto', shaftHigh:'auto', shaftLow:'auto',
   });
 
@@ -54,8 +54,9 @@
     const SH = 1, SF = 1.25;
     const H1 = mat1.H/SH, H2 = mat2.H/SH;
     const H = Math.min((H1+H2)/2,1.23*H2), F1 = mat1.F/SF, F2 = mat2.F/SF;
-    // 初算按表 10-9 选取区域系数与许用应力，定型后按实际螺旋角校核。
-    const H0 = Math.min(H1,H2), zH0 = 2.5, zB0 = Math.sqrt(Math.cos(beta0));
+    // 例10-2 表10-10、式(10-17)。旧版选项仅改变初算，不改变斜齿校核。
+    const legacy=opt.initial==='legacy';
+    const H0=legacy?Math.min(H1,H2):H, zH0=legacy?2.5:region(beta0), zB0=Math.sqrt(Math.cos(beta0));
     const dMin = Math.cbrt(2*K*T/phi*(i0+1)/i0*(ZE*zH0*zB0/H0)**2);
     const candidates = [];
     const counts = { examined:0, angle:0, velocity:0, contact:0, bending:0, geometry:0, passed:0 };
@@ -65,6 +66,7 @@
       const z2 = Math.round(z1*i0), i = z2/z1;
       const speedError = (i0/i-1)*100;
       for (const mn of standardModules) {
+        if (mn*z1 < dMin*Math.cos(beta0)-1e-9) continue;
         const aInit = mn*(z1+z2)/(2*Math.cos(beta0));
         const base = mn*(z1+z2)/2, first = roundUp(Math.max(opt.minA,base/Math.cos(rad(8))),opt.stepA);
         const last = base/Math.cos(rad(20));
@@ -74,7 +76,9 @@
           const beta = Math.acos(base/a), angle = deg(beta);
           const d1 = mn*z1/Math.cos(beta), d2 = mn*z2/Math.cos(beta);
           const ha = mn, hf = 1.25*mn, da1 = d1+2*ha, da2 = d2+2*ha, df1 = d1-2*hf, df2 = d2-2*hf;
-          const b2 = roundUp(phi*d1), b1 = b2+opt.extraWidth;
+          if (d1+1e-9<dMin) { counts.contact++; continue; }
+          const width=phi*d1;
+          const b2 = roundUp(width), b1 = b2+opt.extraWidth;
           const v = Math.PI*d1*motor.n/60000, vLimit = {7:15,8:10,9:4}[opt.grade];
           if (Math.abs(speedError)>opt.errorLimit || v>vLimit) { counts.velocity++; continue; }
           const zH = region(beta), zB = Math.sqrt(Math.cos(beta));
@@ -83,7 +87,9 @@
           if (sigmaH>H) { counts.contact++; continue; }
           const zv1=z1/Math.cos(beta)**3, zv2=z2/Math.cos(beta)**3;
           const [yF1,yS1] = toothFactors(zv1), [yF2,yS2] = toothFactors(zv2);
-          const sigmaF1 = meshing/mn*yF1*yS1, sigmaF2 = meshing/mn*yF2*yS2;
+          const ratio1=yF1*yS1/F1, ratio2=yF2*yS2/F2;
+          const bending=2*K*T/(width*d1*mn);
+          const sigmaF1 = bending*yF1*yS1, sigmaF2 = bending*yF2*yS2;
           if (sigmaF1>F1 || sigmaF2>F2) { counts.bending++; continue; }
           const at = Math.atan(Math.tan(rad(20))/Math.cos(beta));
           const db1 = d1*Math.cos(at), db2 = d2*Math.cos(at);
@@ -93,15 +99,15 @@
           const Ft = 2*T/d1, Fr = Ft*Math.tan(rad(20))/Math.cos(beta), Fa = Ft*Math.tan(beta);
           candidates.push({
             id:`${motor.id}-${z1}-${z2}-${mn}-${a}`, z1,z2,i,speedError,mn,a,aInit,beta,angle,d1,d2,da1,da2,df1,df2,ha,hf,
-            b1,b2,v,vLimit,zH,zB,ZE,sigmaH,sigmaF1,sigmaF2,zv1,zv2,yF1,yF2,yS1,yS2,db1,db2,at,
+            b1,b2,width,ratio1,ratio2,v,vLimit,zH,zB,ZE,sigmaH,sigmaF1,sigmaF2,zv1,zv2,yF1,yF2,yS1,yS2,db1,db2,at,
             transverse,overlap, mat1,mat2,H1,H2,H0,H,F1,F2,SH,SF, T,dMin,mnEstimate:dMin*Math.cos(beta0)/z1,zH0,zB0,
             margin:Math.min(H/sigmaH,F1/sigmaF1,F2/sigmaF2), force:{Ft,Fr,Fa,Fn:Ft/(Math.cos(rad(20))*Math.cos(beta))},
           });
         }
       }
     }
-    const byCourse = (a,b) => Number(a.mn!==2)-Number(b.mn!==2) || Math.abs(a.z1-32)-Math.abs(b.z1-32)
-      || Math.abs(a.angle-opt.beta0)-Math.abs(b.angle-opt.beta0) || Math.abs(a.speedError)-Math.abs(b.speedError) || a.a-b.a;
+    const byCourse = (a,b) => Math.abs(a.z1-32)-Math.abs(b.z1-32) || a.mn-b.mn
+      || Math.abs(a.a-a.aInit)-Math.abs(b.a-b.aInit) || Math.abs(a.speedError)-Math.abs(b.speedError) || a.a-b.a;
     const byCompact = (a,b) => a.a-b.a || (a.b1-b.b1) || Math.abs(a.angle-opt.beta0)-Math.abs(b.angle-opt.beta0);
     const byMargin = (a,b) => b.margin-a.margin || a.a-b.a;
     candidates.sort(({course:byCourse,compact:byCompact,margin:byMargin})[opt.ranking]);
@@ -146,7 +152,7 @@
   function shaftLayouts(isHigh, kinematics, gear, motor, work, opt) {
     const {P,n,T} = kinematics[isHigh ? 1 : 2];
     const Tcoupling = kinematics[isHigh ? 0 : 2].T;
-    const dMin = 110*Math.cbrt(P/n), dKey = dMin*1.05;
+    const dMin = 110*Math.cbrt(P/n), dKey = dMin*opt.keyFactor;
     const layouts = [];
     for (const coupling of couplings) {
       const Tcalc = opt.couplingFactor*Tcoupling;
@@ -195,12 +201,16 @@
     const [,foot,footCount,footHole,footSpot,footC1,footC2]=fastener;
     const nominal=[6,8,10,12,14,16,20];
     const sideBolt=opt.boltRound==="up" ? (nominal.find(d=>d>=.75*foot) ?? nominal.at(-1)) : nominal.findLast(d=>d<=.75*foot);
-    const caseBolt=nominal.findLast(d=>d<=.6*foot);
+    // 表5-1 同时满足箱体螺栓和定位销的两个区间。
+    const pins=[4,5,6,8,10,12,14];
+    const pinFor=d=>pins.find(p=>p>=.7*d && p<=.8*d);
+    const caseBolt=nominal.findLast(d=>d>=.5*foot && d<=.6*foot && pinFor(d));
+    if(!caseBolt) return null;
     const hardware={6:[7,13,12,10],8:[9,18,15,12],10:[11,22,18,14],12:[13.5,26,20,16],
       14:[15.5,30,22,18],16:[17.5,33,24,20],20:[22,40,28,24]};
     const [sideHole,sideSpot,C1,C2]=hardware[sideBolt];
     const [caseHole,caseSpot,c1,c2]=hardware[caseBolt];
-    const pinD=[4,5,6,8,10,12].find(d=>d>=.7*caseBolt);
+    const pinD=pinFor(caseBolt);
     const endBolt=[6,8,10,12,16].find(d=>d>=.4*foot && d>=(Math.max(hi.bearing.D,lo.bearing.D)>100?10:8));
     // 表 14-4 单级窥视孔盖，尺寸顺序 l1、b1、l2、b2、l3、b3、δ、R。
     const peeks=[
@@ -215,6 +225,7 @@
     const seatLength=lid+wallToFace;
     // 嵌入盖暂按外端面齐平，不外加凸缘或调整垫片。
     const projection=opt.cover==='flanged'?endBolt:0, shim=opt.cover==='flanged'?2:0;
+    const totalReach=seatLength+shim+projection+opt.assemblyGap;
     const bodyWidth=Math.max(hi.space,lo.space)+2*axial;
     const R1=gear.da1/2, R2=gear.da2/2;
     const length=roundUp(a+R1+R2+2*radial,5);
@@ -240,7 +251,7 @@
       || lubricant.find(([,low])=>viscosity<=low) || lubricant.at(-1);
     return {ok:coverSeparate && oilVolume+1e-9>=fillMin,baseRaw,base,lidRaw,lid,flanges,ribs,foot,footCount,footHole,footSpot,
       footC1,footC2,sideBolt,sideHole,sideSpot,C1,C2,caseBolt,caseHole,caseSpot,c1,c2,pinD,endBolt,peek,
-      covers,coverGap,seatLength,projection,shim,wallToFace,radial,axial,bodyWidth,length,caseLength,coverType:opt.cover,depth,fillMin,
+      covers,coverGap,totalReach,seatLength,projection,shim,wallToFace,radial,axial,bodyWidth,length,caseLength,coverType:opt.cover,depth,fillMin,
       displaced,oilPlan,sump,oilVolume,down,up,coverSeparate,pinL,liftEye,liftHook,viscosity,oilGrade,viscLow,viscHigh,
       overall:[caseLength+2*footC1,bodyWidth+2*(base+wallToFace),roundUp(up+down+lid+flanges[2],5)],
     };
@@ -249,17 +260,19 @@
   function analyzeShaft(s, gear, housing, work, opt) {
     const { bearing } = s;
     const wallGap = (housing.bodyWidth-s.space)/2, inset=opt.bearingLub==='grease'?12:4;
-    const l4=wallGap+inset, l6=l4, l3=bearing.B-opt.trim, l7=l3;
+    const teacher=opt.layout==='teacher';
+    const l4=wallGap+inset, l6=l4, l3=bearing.B+(teacher?1:-opt.trim), l7=l3;
+    const seat=teacher?l3:bearing.B;
     const l1=s.bore.J-2;
-    const lx=housing.seatLength-bearing.B-inset;
-    const l2=opt.assemblyGap+housing.projection+housing.shim+lx;
+    const lx=housing.seatLength-seat-inset;
+    const l2=housing.totalReach-seat-inset;
     const sections = s.isHigh ? [
       ['联轴器轴伸',s.bore.d,l1],['密封及过渡段',s.dSeal,l2],['左轴承配合段',bearing.d,l3],
       ['左挡肩 / 套筒段',s.integral?s.dShoulder:bearing.da,l4],['齿轮段',s.dGear,s.space],
       ['右挡肩段',s.dShoulder,l6],['右轴承配合段',bearing.d,l7],
     ] : [
       ['联轴器轴伸',s.bore.d,l1],['密封及过渡段',s.dSeal,l2],
-      ['左轴承及套筒段',bearing.d,bearing.B+l4+2],
+      ['左轴承及套筒段',bearing.d,seat+l4+2],
       ['大齿轮安装段',s.dGear,s.space-2],['定位轴环',s.dShoulder,opt.collar],
       ['右轴承定位肩',bearing.da,l6-opt.collar],['右轴承配合段',bearing.d,l7],
     ];
@@ -270,15 +283,22 @@
       return {index:index+1,name,d,L,x,end:length};
     });
     // 高速轴第③段从内侧定位肩反推支点，外端预留不改变跨距。
-    const xA=s.isHigh?segments[2].end-bearing.B/2:segments[2].x+bearing.B/2, xB=segments[6].x+bearing.B/2;
+    const xA=s.isHigh?segments[2].end-bearing.B/2:segments[3].x-2-l4-bearing.B/2, xB=segments[6].x+bearing.B/2;
     const span=xB-xA, center=(s.isHigh?segments[4].x:segments[3].x-2)+s.space/2-xA;
     const sign=s.isHigh ? 1 : -1;
-    const axialSign=sign*(opt.hand==='right'?1:-1);
+    // 老师图2轴伸分居两侧。统一装配坐标以高速轴 A→B 为正，各轴局部均从轴伸端 A 向 B。
+    const globalSign=sign*(opt.hand==='right'?1:-1)*opt.rotation;
+    const axialSign=globalSign*sign;
+    const loaded=opt.locate==='auto'?(axialSign>0?'B':'A'):opt.locate;
     const { Ft,Fr,Fa }=gear.force;
-    const FH=sign*Ft, FV=sign*Fr, FA=axialSign*Fa;
+    const FH=sign*Ft*opt.rotation, FV=sign*Fr, FA=axialSign*Fa;
     const pitchD=s.isHigh?gear.d1:gear.d2, armV=sign*pitchD/2, M0=FA*armV;
     const BH=FH*center/span, AH=FH-BH, BV=(FV*center-M0)/span, AV=FV-BV;
-    const alpha=.6, sigmaAllow=55, T=Math.max(s.T*1000,Ft*pitchD/2);
+    const alloy=s.integral && opt.material==='40Cr';
+    const strength=alloy?(gear.da1<=100?750:700):650;
+    const limits=alloy?[[700,65],[800,75]]:[[600,55],[700,65]];
+    const [sigmaAllow]=interp(limits,strength);
+    const alpha=.6, T=Math.max(s.T*1000,Ft*pitchD/2);
     function at(position, d, side) {
       const x=position-xA, right=x>center+1e-8 || (Math.abs(x-center)<1e-8 && side==='右');
       const MH=AH*Math.max(x,0)+BH*Math.max(x-span,0)-FH*Math.max(x-center,0);
@@ -295,20 +315,26 @@
     ]);
     checks.push({...at(xA+center,s.dGear,'左'),label:'轮齿载荷截面 C−'}, {...at(xA+center,s.dGear,'右'),label:'轮齿载荷截面 C+'});
     checks.sort((a,b)=>a.position-b.position);
-    const worst=checks.reduce((a,b)=>a.sigma>=b.sigma?a:b);
+    // 表14-4下方键槽修正。安装段按有键槽的截面保守计算。
+    for(const check of checks){
+      const idx=check.label.startsWith('轮')?(s.isHigh?5:4):Number(check.label[0]);
+      check.keyed=idx===1 || (!s.integral && idx===(s.isHigh?5:4));
+      if(check.keyed) check.required*=opt.keyFactor;
+    }
+    const worst=checks.reduce((a,b)=>a.required/a.d>=b.required/b.d?a:b);
     const plot=[at(0,s.bore.d,'右')];
     for (let j=0;j<=12;j++) plot.push(at(xA+center*j/12,s.dGear,'左'));
     for (let j=0;j<=12;j++) plot.push(at(xA+center+(span-center)*j/12,s.dGear,'右'));
     plot.push(at(length,bearing.d,'左'));
     const bearingChecks=[
-      bearingCheck('A',bearing,Math.hypot(AH,AV),opt.locate==='A'? Fa:0,s.n,work.life,opt),
-      bearingCheck('B',bearing,Math.hypot(BH,BV),opt.locate==='B'? Fa:0,s.n,work.life,opt),
+      bearingCheck('A',bearing,Math.hypot(AH,AV),loaded==='A'? Fa:0,s.n,work.life,opt),
+      bearingCheck('B',bearing,Math.hypot(BH,BV),loaded==='B'? Fa:0,s.n,work.life,opt),
     ];
     const sealSpeed=Math.PI*s.dSeal*s.n/60000;
     const dn=bearing.d*s.n;
-    return {...s,lx,length,segments,xA,xB,span,center,load:{FH,FV,FA,M0,pitchD,armV},
+    return {...s,loaded,strength,limits,seat,lx,length,segments,xA,xB,span,center,load:{FH,FV,FA,globalFA:globalSign*Fa,M0,pitchD,armV},
       reactions:{AH,BH,AV,BV},alpha,sigmaAllow,checks,worst,plot,bearingChecks,wallGap,inset,T,sealSpeed,dn,
-      ok:lx>=0 && segments.every(seg=>seg.L>0) && worst.sigma<=sigmaAllow && bearingChecks.every(check=>check.ok) && sealSpeed<=(opt.seal==='felt'?4:10)};
+      ok:lx>=0 && segments.every(seg=>seg.L>0) && worst.required<=worst.d && bearingChecks.every(check=>check.ok) && sealSpeed<=(opt.seal==='felt'?4:10)};
   }
 
   function packages(gear, kinetic, motor, work, opt) {
@@ -317,6 +343,7 @@
     const result=[];
     for (const hi of high) {
       for (const lo of low) {
+        if(lo.bearing.d-hi.bearing.d<5) continue;
         const housing=sizeHousing(gear,hi,lo,opt);
         if (!housing?.ok) continue;
         const h=analyzeShaft(hi,gear,housing,work,opt), l=analyzeShaft(lo,gear,housing,work,opt);
@@ -335,6 +362,10 @@
 
   function design(task, overrides = {}) {
     const options={...defaults,...overrides};
+    if(options.layout==='ppt'){
+      options.collar=overrides.collar??6;
+      options.assemblyGap=overrides.assemblyGap??25;
+    }
     const {F,D,V}=task;
     const eta=options.etaC**2*options.etaB**3*options.etaG*options.etaDrum;
     const work={F,D,V,eta,P:F*V/1000,n:60000*V/(Math.PI*D),life:10*300*2*options.hoursShift,T:F*D/2000};
