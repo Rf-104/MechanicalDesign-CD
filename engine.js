@@ -11,7 +11,7 @@
     teeth:0, module:0, extraWidth:8, grade:8, errorLimit:3,
     pinion:'integral', hand:'right', locate:'auto', shaftPref:'compact', couplingFactor:1.5,
     bearingFactor:1.5, bearingLub:'grease', keyType:'A', capRatio:.85, cover:'flanged',
-    boss:6, clearance:10, layout:"teacher", trim:1, collar:15, assemblyGap:30, keyFactor:1.04, boltRound:"down",
+    boss:6, clearance:10, layout:"teacher", trim:1, collar:15, assemblyGap:30, keyFactor:1.04, boltRound:"up",
     drumBore:0, oilGoal:.5, hubFactor:0, seal:'skeleton', gearChoice:'auto', shaftHigh:'auto', shaftLow:'auto',
   });
 

@@ -46,7 +46,7 @@ test('验算第 10 号基准数据，且可锁定已查验的齿轮与轴系', (
   near(r.work.T, 168);
   assert.equal(r.motor.id, 'Y132M1-6');
   assert.deepEqual([r.gear.z1, r.gear.z2, r.gear.mn, r.gear.a], [32,169,2,208]);
-  assert.deepEqual([r.housing.sideBolt,r.housing.caseBolt,r.housing.peek.openingL], [14,10,90]);
+  assert.deepEqual([r.housing.sideBolt,r.housing.caseBolt,r.housing.peek.openingL], [16,10,90]);
   const fixed = design(tasks[9], {motor:r.motor.id,gearChoice:r.gear.id,shaftHigh:r.shafts[0].id,shaftLow:r.shafts[1].id});
   assert.deepEqual(fixed.shafts.map(s=>s.id),r.shafts.map(s=>s.id));
 });
@@ -73,14 +73,14 @@ test('润滑方式、低速轴定位和全轴载荷图联动', () => {
 
 test('第 10 号表 5-1 预计算及两轴的七段长度',()=>{
   const {housing:h,shafts:[hi,lo]}=design(tasks[9]);
-  assert.deepEqual([h.wallToFace,h.seatLength,h.bodyWidth],[46,54,95]);
-  assert.deepEqual(hi.segments.map(x=>x.L),[58,63,19,22,75,22,19]);
-  assert.deepEqual(lo.segments.map(x=>x.L),[82,61,49,65,15,11,21]);
-  assert.deepEqual([hi.span,lo.span,hi.length,lo.length],[137,139,278,304]);
-  const up=design(tasks[9],{boltRound:'up'});
-  assert.equal(up.housing.sideBolt,16);
-  assert.equal(up.housing.seatLength,58);
-  assert.equal(up.shafts[0].segments[1].L,67);
+  assert.deepEqual([h.wallToFace,h.seatLength,h.bodyWidth],[50,58,95]);
+  assert.deepEqual(hi.segments.map(x=>x.L),[58,67,19,22,75,22,19]);
+  assert.deepEqual(lo.segments.map(x=>x.L),[82,65,49,65,15,11,21]);
+  assert.deepEqual([hi.span,lo.span,hi.length,lo.length],[137,139,282,308]);
+  assert.deepEqual([h.sideBolt,h.C1,h.C2,h.totalReach],[16,24,20,98]);
+  const down=design(tasks[9],{boltRound:'down'});
+  assert.deepEqual([down.housing.sideBolt,down.housing.seatLength],[14,54]);
+  assert.deepEqual(down.shafts.map(s=>s.length),[278,304]);
 });
 
 test('42 题轴承座外伸影响密封段，缩短配合段不改变支点跨度',()=>{
