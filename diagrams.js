@@ -112,52 +112,64 @@
 
   function forces(canvas,s) {
     const {c,w,h}=canvasSetup(canvas);
-    const a=75,b=w-36,mid=a+(b-a)*s.center/s.span;
+    const a=54,b=w-30,mid=a+(b-a)*s.center/s.span;
     const planes=[
-      ['H 面',s.reactions.AH,s.load.FH,s.reactions.BH,teal],
-      ['V 面',s.reactions.AV,s.load.FV,s.reactions.BV,'#317890'],
+      ['V',s.reactions.AV,s.load.FV,s.reactions.BV,'#317890'],
+      ['H',s.reactions.AH,s.load.FH,s.reactions.BH,teal],
     ];
     for (const [index,[plane,A,F,B,color]] of planes.entries()) {
       const y=(index+.5)*h/2;
-      text(c,plane,5,y+4,gray);
-      drawLine(c,a,y,b,y,line,1.5);
+      text(c,plane+' 面',4,y+4,gray);
+      drawLine(c,a-12,y,b+12,y,ink,1.5);
+      const dX=a+(b-a)*s.sectionD.x/s.span;
+      drawLine(c,dX,y-5,dX,y+5,'#9b541c',2);
+      text(c,'D',dX+3,y+16,'#9b541c');
       for (const [x,load,label] of [[a,A,'A'],[mid,-F,'C'],[b,B,'B']]) {
-        if (Math.abs(load)>1e-8) {
-          const d=Math.sign(load);
-          arrow(c,x,y+23*d,x,y-7*d,color);
-        }
-        text(c,label,x+8,y+4,gray);
+        const d=Math.sign(load)||1;
+        if (Math.abs(load)>1e-8) arrow(c,x,y+29*d,x,y,color);
+        text(c,label,x-11,y-5,ink);
+        text(c,label==='C'?'−F'+plane:'R'+label+plane,x,y+41*d+4,color,'center');
+      }
+      if (!index && s.load.M0) {
+        const axial=Math.sign(s.load.FA);
+        const offset=Math.min(57,(b-a)*.32);
+        arrow(c,mid,y,mid+axial*offset,y,'#875889');
+        text(c,'Fₐ',mid+axial*offset,y+15,'#875889','center');
+        const dir=Math.sign(s.load.M0), r=18;
+        c.beginPath(); c.arc(mid,y,r,dir*1.1,-dir*1.1,dir>0);
+        c.strokeStyle=color; c.stroke();
+        arrow(c,mid+r*Math.cos(.8),y-dir*r*Math.sin(.8),mid+r*Math.cos(1.1),y-dir*r*Math.sin(1.1),color);
+        text(c,'M₀',mid+23,y-6,color);
       }
     }
   }
 
-  function beam(canvas,s) {
-    const {c,w,h}=canvasSetup(canvas), left=w<500?42:53, right=w-25, span=s.span;
-    const x=p=>left+(p+s.xA)/s.length*(right-left), xC=x(s.center);
-    const rows=[
-      ['水平弯矩 Mᴴ', 'MH', '#2d7165'], ['垂直弯矩 Mⱽ', 'MV', '#317890'],
-      ['合成弯矩 M', 'M', teal], ['扭矩 T', 'torque', '#875889'], ['当量弯矩 Mₑ', 'Me', '#9b541c'],
-    ];
-    const chartHeight=(h-40)/rows.length;
-    for (const [i,[label,key,color]] of rows.entries()) {
-      const y=i*chartHeight+chartHeight*.60+12;
-      const max=Math.max(1,...s.plot.map(p=>Math.abs(p[key])));
-      const Y=value=>y-value/max*chartHeight*.27;
-      drawLine(c,left,y,right,y,line);
-      c.setLineDash([3,4]); drawLine(c,xC,y-chartHeight*.32,xC,y+chartHeight*.30,line); c.setLineDash([]);
-      text(c,label,left,i*chartHeight+15,gray);
-      c.beginPath(); c.moveTo(left,y);
-      for (const p of s.plot) c.lineTo(x(p.x),Y(p[key]));
-      c.lineTo(right,y); c.closePath();
-      c.fillStyle=color+'22'; c.fill(); c.lineWidth=1.6; c.strokeStyle=color; c.stroke();
-      text(c,`${(max/1000).toFixed(2)} N·m`,right,i*chartHeight+15,color,'right');
+  const curves={
+    MV:['垂直弯矩','#317890'], MH:['水平弯矩','#2d7165'], M:['合成弯矩',teal],
+    torque:['扭矩','#875889'], Me:['当量弯矩','#9b541c'],
+  };
+  function beam(canvas,s,key) {
+    const {c,w,h}=canvasSetup(canvas), left=24, right=w-15;
+    const [label,color]=curves[key];
+    const values=s.plot.map(p=>p[key]);
+    const min=Math.min(0,...values), max=Math.max(0,...values);
+    const x=pos=>left+pos/s.length*(right-left);
+    const y=v=>h-30-(v-min)/(max-min||1)*(h-70);
+    text(c,label,left,15,ink);
+    text(c,'峰值 '+Math.max(-min,max).toFixed(2)+' N·mm',right,15,color,'right');
+    drawLine(c,left,y(0),right,y(0),gray);
+    text(c,'0',left-5,y(0)+4,gray,'right');
+    for (const [name,pos] of [['A',s.xA],['D',s.sectionD.position],['C',s.xA+s.center],['B',s.xB]]) {
+      const shade=name==='D'?'#9b541c':gray;
+      if(name==='D'||name==='C') c.setLineDash([3,4]);
+      drawLine(c,x(pos),36,x(pos),h-25,name==='D'?shade:line);
+      c.setLineDash([]);
+      text(c,name,x(pos),name==='D'?31:h-7,shade,'center');
     }
-    const xd=x(s.sectionD.x);
-    c.setLineDash([3,4]); drawLine(c,xd,17,xd,h-26,'#9b541c'); c.setLineDash([]);
-    text(c,'D',xd,13,'#9b541c','center');
-    text(c,'A',x(0),h-7,gray,'center');
-    text(c,`C  ${s.center.toFixed(1)} mm`,xC,h-7,gray,'center');
-    text(c,`B  ${span.toFixed(1)} mm`,x(span),h-7,gray,'right');
+    c.beginPath(); c.moveTo(left,y(0));
+    for(const p of s.plot) c.lineTo(x(p.position),y(p[key]));
+    c.lineTo(right,y(0)); c.closePath();
+    c.fillStyle=color+'22'; c.fill(); c.lineWidth=1.8; c.strokeStyle=color; c.stroke();
   }
 
   window.renderReducerDiagrams=function (result) {
@@ -177,9 +189,9 @@
           text(c,i===0?'主动小齿轮':'从动大齿轮',x,h-8,ink,'center');
         }
       }
-      if (plot==='shaft'||plot==='beam'||plot==='forces') {
+      if (plot==='shaft'||Object.hasOwn(curves,plot)||plot==='forces') {
         const s=result.shafts?.[Number(el.dataset.shaft)];
-        if (s) ({shaft,beam,forces}[plot])(el,s);
+        if (s) ({shaft,forces}[plot]||beam)(el,s,plot);
       }
     });
   };

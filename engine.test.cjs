@@ -207,3 +207,29 @@ test('例 14-1 D 截面按③段轴肩小径及实际轴承中心计算',()=>{
     }
   }
 });
+
+test('两轴 C 两侧与 D 的弯矩、扭矩及当量弯矩符合受力简图', () => {
+  for (const task of tasks) for (const rotation of [1,-1]) {
+    const r=design(task,{rotation});
+    for (const s of r.shafts) {
+      const [left,right]=s.sectionC, D=s.sectionD;
+      const {AV,BV,AH}=s.reactions;
+      near(left.MV,AV*s.center);
+      near(right.MV,BV*(s.span-s.center));
+      near(left.MV-right.MV,s.load.M0);
+      near(left.MH,AH*s.center);
+      near(right.MH,left.MH);
+      near(D.MV,AV*D.x);
+      near(D.MH,AH*D.x);
+      near(s.T,Math.max(9.55e6*s.P/s.n,r.gear.force.Ft*s.load.pitchD/2));
+      near(left.torque,s.T);
+      near(D.torque,s.T);
+      near(right.torque,0);
+      for (const p of [left,right,D]) {
+        assert.ok(s.checks.includes(p));
+        near(p.Me,Math.hypot(p.MV,p.MH,s.alpha*p.torque));
+        near(p.sigma,32*p.Me/(Math.PI*p.d**3));
+      }
+    }
+  }
+});

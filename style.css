@@ -121,9 +121,12 @@ details { border: 1px solid var(--line); margin: 10px 0; border-radius: 6px; pad
 summary { color: var(--deep); cursor: pointer; font-weight: 650; }
 figure { margin: 13px 0; padding: 11px; border: 1px solid var(--line); border-radius: 7px; break-inside: avoid; }
 figure canvas { display: block; width: 100%; }
-figure .beam-plot { height: 395px; }
+figure :is(.MV-plot,.MH-plot,.M-plot,.torque-plot,.Me-plot) { height: 165px; }
+.strength-step { display:flex; align-items:center; gap:9px; font-size:15px; color:var(--deep); margin:24px 0 10px; }
+.strength-step span { background:var(--deep); color:white; border-radius:50%; width:24px; line-height:24px; text-align:center; }
+.check-title { border-left:3px solid var(--deep); padding-left:10px; }
 figure .shaft-plot { height: 137px; }
-figure .forces-plot { height: 130px; }
+figure .forces-plot { height: 220px; }
 figure .drive-plot { height: 150px; }
 figcaption { margin: 6px 0 0; }
 .checklist { padding-left: 22px; }
@@ -171,7 +174,7 @@ figcaption { margin: 6px 0 0; }
   table, th, td { font-size: 9pt; }
   th, td { padding: 4px 5px; }
   .table-wrap { overflow: visible; }
-  figure .beam-plot { height: 105mm; }
+  .strength-step span { color:var(--deep); background:none; }
 }
 .teethForces-plot {height:140px}
 #print-book {display:none}

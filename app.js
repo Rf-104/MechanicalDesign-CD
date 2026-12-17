@@ -266,6 +266,80 @@
     return heading(3,body,'教师课件第 21–23 页与《机械设计基础》第 2 版 例 10-1、10-2（第 164～171 页），表 10-1 至 10-10。');
   }
 
+  function strengthSteps(s,index,g,o){
+    const {load:f,reactions:R,sectionD:D,sectionC:[left,right],worst}=s;
+    const points=[['C−',left],['C+',right],['D',D]];
+    const step=(i,title)=>`<h5 class="strength-step" id="strength-${index}-${i}"><span>${i}</span>${title}</h5>`;
+    const chart=(key,title)=>plot(key,`${s.name} · ${title}。横坐标从轴伸端起，虚线标示 D 与 C，纵坐标单位 N·mm。`,index);
+    const arm=(reaction,x,result)=>`(${n(reaction,4)}) × ${n(x)} = ${n(result)} N·mm`;
+    const cases=points.slice();
+    if(!cases.some(([,p])=>p===worst)) cases.push([worst.label,worst]);
+    return `
+      <p class="source">《机械设计基础》第 259～260 页式（14-5）、（14-6）及第 262～266 页例 14-1，课件第 35～36 页。</p>
+      ${step(1,'绘制轴的受力简图')}
+      <p>由联轴器端向另一端依次为支承 A、轴肩 D、齿轮中心 C 和支承 B。参照例 14-1 图 14-12，D 取③、④段交界的③段小径侧。C− 和 C+ 分别表示 C 靠 A 和靠 B 的一侧。</p>
+      ${plot('forces',`${s.name}受力简图。两面均向上为正，齿轮横向载荷为 −Fⱽ、−Fᴴ。轴向力等效为轴线上的力及垂直面力偶 M₀。`,index)}
+      ${eq([
+        ['支承跨度',`AB = L = ${s.span} mm；AC = CB = ${s.center} mm`],
+        ['力臂 AD',`AD = xD − xA = ${n(D.position)} − ${n(s.xA)} = ${n(D.x)} mm`],
+        ['齿轮力与偏距',`Fⱽ = ${n(f.FV,4)} N；Fᴴ = ${n(f.FH,4)} N；Fₐ = ${n(f.FA,4)} N；rᵥ = ${n(f.armV,4)} mm`],
+      ])}
+      ${step(2,'计算垂直面支反力及垂直弯矩')}
+      ${eq([
+        ['轴向力产生的力偶',`M₀ = Fₐrᵥ = (${n(f.FA,4)}) × (${n(f.armV,4)}) = ${n(f.M0)} N·mm`],
+        ['对 A 取矩',`Rⱽʙ = (Fⱽ × AC − M₀) / L = [(${n(f.FV,4)}) × ${s.center} − (${n(f.M0)})] / ${s.span} = ${n(R.BV,4)} N`],
+        ['垂直力平衡',`Rⱽᴀ = Fⱽ − Rⱽʙ = ${n(f.FV,4)} − (${n(R.BV,4)}) = ${n(R.AV,4)} N`],
+        ['垂直弯矩分段（x 自 A 起）','AC 段：Mⱽ(x) = Rⱽᴀ × x；CB 段：Mⱽ(x) = Rⱽʙ × (L − x)'],
+        ['C− 侧垂直弯矩',`Mⱽ = Rⱽᴀ × AC = ${arm(R.AV,s.center,left.MV)}`],
+        ['C+ 侧垂直弯矩',`Mⱽ = Rⱽʙ × CB = ${arm(R.BV,s.span-s.center,right.MV)}`],
+        ['D 截面垂直弯矩',`Mⱽ = Rⱽᴀ × AD = ${arm(R.AV,D.x,D.MV)}`],
+      ])}
+      ${chart('MV','垂直弯矩图，C− 与 C+ 的弯矩之差为 M₀')}
+      ${step(3,'计算水平面支反力及水平弯矩')}
+      ${eq([
+        ['对 A 取矩',`Rᴴʙ = Fᴴ × AC / L = (${n(f.FH,4)}) × ${s.center} / ${s.span} = ${n(R.BH,4)} N`],
+        ['水平力平衡',`Rᴴᴀ = Fᴴ − Rᴴʙ = ${n(f.FH,4)} − (${n(R.BH,4)}) = ${n(R.AH,4)} N`],
+        ['水平弯矩分段（x 自 A 起）','AC 段：Mᴴ(x) = Rᴴᴀ × x；CB 段：Mᴴ(x) = Rᴴʙ × (L − x)'],
+        ['C 两侧水平弯矩',`Mᴴ = Rᴴᴀ × AC = ${arm(R.AH,s.center,left.MH)}`],
+        ['D 截面水平弯矩',`Mᴴ = Rᴴᴀ × AD = ${arm(R.AH,D.x,D.MH)}`],
+      ])}
+      ${chart('MH','水平弯矩图')}
+      ${step(4,'计算合成弯矩')}
+      ${eq(points.map(([label,p])=>[label+' 合成弯矩',`M = √(Mᴴ² + Mⱽ²) = √[(${n(p.MH)})² + (${n(p.MV)})²] = ${n(p.M)} N·mm`]))}
+      ${chart('M','合成弯矩图')}
+      ${step(5,'计算扭矩')}
+      <p>按第 4 章修正后的轴速计算。例 14-1 用圆周力求扭矩，程序同时按功率复算并取两者较大值。按集中载荷模型，轴伸端至 C− 传递扭矩，C+ 至轴末端取零。</p>
+      ${eq([
+        ['按功率与转速',`T轴 = 9.55 × 10⁶ × ${n(s.P,6)} / ${n(s.n,5)} = ${n(9.55e6*s.P/s.n)} N·mm`],
+        ['按齿轮圆周力',`T齿 = Fₜd / 2 = ${n(g.force.Ft,4)} × ${n(f.pitchD,4)} / 2 = ${n(g.force.Ft*f.pitchD/2)} N·mm`],
+        ['校核扭矩',`T = max(T轴, T齿) = ${n(s.T)} N·mm`],
+      ])}
+      ${chart('torque','扭矩图')}
+      ${step(6,'计算当量弯矩')}
+      <p>按教材第 260 页及例 14-1，扭转切应力按脉动循环处理，取折合系数 α = ${s.alpha}。</p>
+      ${eq(points.map(([label,p])=>[label+' 当量弯矩',`Mₑ = √[M² + (αT)²] = √[${n(p.M)}² + (${s.alpha} × ${n(p.torque)})²] = ${n(p.Me)} N·mm`]))}
+      ${chart('Me','当量弯矩图')}
+      ${step(7,'确定危险截面')}
+      <p>按例 14-1 重点检查 C 和 D，并逐段检查台阶两侧。以所需轴径与实际轴径的比值排序，计入键槽修正后，<strong>${worst.label}</strong> 的比值最大，为 ${n(worst.required/worst.d,4)}。相同比值时列出首个截面。</p>
+      ${table(['截面','距 A / mm','轴径 / mm','合成弯矩 / N·mm','扭矩 / N·mm','当量弯矩 / N·mm','所需径 / 实际径'],cases.map(([name,p])=>[
+        name,n(p.x),n(p.d,3),n(p.M),n(p.torque),n(p.Me),n(p.required/p.d,4)
+      ]),cases.findIndex(([,p])=>p===worst))}
+      ${step(8,'校核危险截面的强度')}
+      <p>由表 14-4 得许用弯曲应力 ${s.sigmaAllow} MPa。教材采用近似截面系数 0.1d³，程序按实心圆轴精确截面系数判定。有键槽的安装段将所需直径增大 ${n((o.keyFactor-1)*100)}%。</p>
+      ${cases.map(([name,p])=>`
+        <p class="check-title"><strong>${s.name} ${name} 截面</strong> · d = ${n(p.d,4)} mm${p.keyed?' · 有键槽':''} ${ok(p.required<=p.d)}</p>
+        ${eq([
+          ['教材近似式（14-5）',`σ = Mₑ / (0.1d³) = ${n(p.Me)} / (0.1 × ${n(p.d,4)}³) = ${n(p.Me/(.1*p.d**3),3)} MPa`],
+          ['精确截面复核',`W = π × ${n(p.d,4)}³ / 32 = ${n(p.W)} mm³；σ = ${n(p.Me)} / ${n(p.W)} = ${n(p.sigma,3)} ${p.sigma<=s.sigmaAllow?"≤":">"} ${s.sigmaAllow} MPa`],
+          ['所需轴径',`dₘᵢₙ = ${p.keyed?o.keyFactor+' × ':''}∛{32 × ${n(p.Me)} / (π × ${s.sigmaAllow})} = ${n(p.required,3)} ${p.required<=p.d?"≤":">"} ${n(p.d,4)} mm`],
+        ])}`).join('')}
+      <p><strong>全轴截面复核</strong> · 以 A 为坐标原点，朝 B 为正，弯矩单位为 N·mm。</p>
+      ${table(['截面','x / mm','d / mm','Mᴴ','Mⱽ','Mₑ','σ / MPa','所需直径 / mm'],s.checks.map(p=>[
+        p.label,n(p.x),n(p.d,3),n(p.MH,1),n(p.MV,1),n(p.Me,1),n(p.sigma,3),n(p.required,3)
+      ]),s.checks.indexOf(worst))}
+      <p>${ok(s.checks.every(p=>p.required<=p.d))} ${s.name}共校核 ${s.checks.length} 处，控制截面为${worst.label}，计算应力 ${n(worst.sigma,3)} MPa，所需直径 ${n(worst.required,3)} mm，实际直径 ${n(worst.d,3)} mm。</p>`;
+  }
+
   function shafts(r) {
     const {shafts:pair,choices,options:o,housing:h}=r;
     const candidateList=(index,key)=>{
@@ -341,7 +415,7 @@
       ])}
       <p class="muted">老师图 2 的 L总 为两轴共用的安装距离。整根轴长在各自的第 6 步由七段相加。轮体居中，按实际轮毂占宽计算间隙。</p>`;
     const body=pair.map((s,index)=>{
-      const {load:f,reactions:R,bearing:b,coupling:c,sectionD:D}=s;
+      const {bearing:b,coupling:c}=s;
       const sub='5.'+(index+1);
       const gap=s.wallGap+s.inset, trim=teacher?`${b.B} + 1`:`${b.B} − ${o.trim}`;
       const steps=[`J − 2 = ${s.bore.J} − 2`,`${h.totalReach} − ${s.seat} − ${s.inset}`,
@@ -383,34 +457,7 @@
           seg.index,seg.name,n(seg.d,4),steps[seg.index-1],n(seg.L),`${n(seg.x)}～${n(seg.end)}`,
         ]))}
         <h4>${sub}.5 按弯扭组合进行强度设计</h4>
-        <p class="muted">齿轮载荷施加在 C。H、V 为同一装配坐标下的两横向平面，A 位于轴伸端一侧。轴向力作用线相对轴线的有符号偏距 rᵥ 进入 V 面力矩平衡。</p>
-        ${plot('forces',`${s.name}受力简图。A、B 为支反力，C 为齿轮载荷。两面各自以箭头向上为正。`,index)}
-        ${eq([
-          ['有符号齿轮力',`Fᴴ = ${n(f.FH)} N；Fⱽ = ${n(f.FV)} N；Fₐ = ${n(f.FA)} N；rᵥ = ${n(f.armV,4)} mm`],
-          ['轴向力的弯矩偶',`M₀ = Fₐrᵥ = (${n(f.FA)})×(${n(f.armV,4)}) = ${n(f.M0)} N·mm`],
-          ['水平支反力',`Rᴴʙ = Fᴴ·AC/L = (${n(f.FH)})×${s.center}/${s.span} = ${n(R.BH)} N；Rᴴᴀ = Fᴴ−Rᴴʙ = ${n(R.AH)} N`],
-          ['垂直支反力',`Rⱽʙ = (Fⱽ·AC−M₀)/L = [(${n(f.FV)})×${s.center}−(${n(f.M0)})]/${s.span} = ${n(R.BV)} N；Rⱽᴀ = Fⱽ−Rⱽʙ = ${n(R.AV)} N`],
-          ['弯矩分段表达式',`令 ⟨u⟩₊ = max(u,0)，x 从 A 量起，c = ${s.center}，L = ${s.span} mm。Mᴴ(x) = (${n(R.AH)})⟨x⟩₊ + (${n(R.BH)})⟨x−L⟩₊ − (${n(f.FH)})⟨x−c⟩₊；Mⱽ(x) = (${n(R.AV)})⟨x⟩₊ + (${n(R.BV)})⟨x−L⟩₊ − (${n(f.FV)})⟨x−c⟩₊ − M₀·I(x&gt;c)`],
-          ['弯扭合成',`T = max(T轴,Fₜd/2) = ${n(s.T)} N·mm（轴伸至 C，其余为 0）；M = √(Mᴴ²+Mⱽ²)；Mₑ = √[M²+(${s.alpha}T)²]`],
-          ['危险截面',`${s.worst.label}：σ = Mₑ / (πd³/32) = ${n(s.worst.Me)} / ${n(s.worst.W)} = ${n(s.worst.sigma,3)} ≤ ${s.sigmaAllow} MPa；要求 d ≥ ${n(s.worst.required,3)} mm，现有 d = ${n(s.worst.d,3)} mm`],
-        ])}
-        <h4>${s.name} D 截面弯扭合成强度校核</h4>
-        <p class="muted">${s.isHigh?'参照例 14-1 的编号，高速轴也检查③、④段交界。':'《机械设计基础》第 263～266 页，例 14-1 图 14-12、14-13。'}D 取第③段靠轴肩的小径侧，d = ${D.d} mm。A 为靠联轴器的轴承中心，D 位于 A 与 C 之间，传递全部扭矩。</p>
-        ${eq([
-          ['力臂 AD',`AD = xD − xA = ${n(D.position)} − ${n(s.xA)} = ${n(D.x)} mm`],
-          ['水平弯矩',`Mᴴ = Rᴴᴀ × AD = (${n(R.AH,4)}) × ${n(D.x)} = ${n(D.MH)} N·mm`],
-          ['垂直弯矩',`Mⱽ = Rⱽᴀ × AD = (${n(R.AV,4)}) × ${n(D.x)} = ${n(D.MV)} N·mm`],
-          ['合成弯矩',`M = √[(${n(D.MH)})² + (${n(D.MV)})²] = ${n(D.M)} N·mm`],
-          ['当量弯矩',`Mₑ = √[${n(D.M)}² + (${s.alpha} × ${n(D.torque)})²] = ${n(D.Me)} N·mm`],
-          ['教材近似式（14-5）',`σ = Mₑ / (0.1d³) = ${n(D.Me)} / (0.1 × ${D.d}³) = ${n(D.Me/(.1*D.d**3),3)} MPa`],
-          ['按实心圆轴截面复核',`W = π × ${D.d}³ / 32 = ${n(D.W)} mm³；σ = Mₑ / W = ${n(D.Me)} / ${n(D.W)} = ${n(D.sigma,3)} MPa`],
-          ['所需轴径',`dₘᵢₙ = ∛{32 × ${n(D.Me)} / (π × ${s.sigmaAllow})} = ${n(D.required,3)} mm`],
-        ])}
-        <p>${ok(D.required<=D.d)} D 截面计算应力 ${n(D.sigma,3)} MPa，许用应力 ${s.sigmaAllow} MPa，实际轴径 ${D.d} mm。按精确截面系数判定。</p>
-        ${plot('beam',`${s.name}的水平弯矩、垂直弯矩、合成弯矩、扭矩及当量弯矩。曲线在 C 处显示截面左、右极限。`,index)}
-        ${table(['截面','x 自 A / mm','d / mm','Mᴴ / (N·mm)','Mⱽ / (N·mm)','Mₑ / (N·mm)','σ / MPa','d 要求 / mm'],s.checks.map(p=>[
-          p.label,n(p.x),n(p.d,3),n(p.MH,1),n(p.MV,1),n(p.Me,1),n(p.sigma,3),n(p.required,3),
-        ]),s.checks.indexOf(s.worst))}
+        ${strengthSteps(s,index,g,o)}
         <h4>${sub}.6 确定轴的结构</h4>
         ${eq([['七段长度合计',`L轴 = ${s.segments.map(seg=>seg.L).join(' + ')} = ${s.length} mm`]])}
         <p>轴总长为 <strong>${n(s.length)} mm</strong>。${s.integral?'整体齿轮轴随小齿轮选用'+r.gear.mat1.name:'轴采用 45 钢调质'}，按课程许用弯曲应力法完成初步强度校核。</p>`;

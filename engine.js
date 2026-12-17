@@ -313,7 +313,8 @@
       {...at(seg.x,seg.d,'右'),label:`${seg.index} 段左端`},
       {...at(seg.end,seg.d,'左'),label:`${seg.index} 段右端`},
     ]);
-    checks.push({...at(xA+center,s.dGear,'左'),label:'轮齿载荷截面 C−'}, {...at(xA+center,s.dGear,'右'),label:'轮齿载荷截面 C+'});
+    const sectionC=[{...at(xA+center,s.dGear,'左'),label:'轮齿载荷截面 C−'}, {...at(xA+center,s.dGear,'右'),label:'轮齿载荷截面 C+'}];
+    checks.push(...sectionC);
     checks.sort((a,b)=>a.position-b.position);
     // 表14-4下方键槽修正。安装段按有键槽的截面保守计算。
     for(const check of checks){
@@ -336,7 +337,7 @@
     const sealSpeed=Math.PI*s.dSeal*s.n/60000;
     const dn=bearing.d*s.n;
     return {...s,loaded,strength,limits,seat,lx,length,segments,xA,xB,span,center,load:{FH,FV,FA,globalFA:globalSign*Fa,M0,pitchD,armV},
-      reactions:{AH,BH,AV,BV},alpha,sigmaAllow,sectionD,checks,worst,plot,bearingChecks,wallGap,inset,T,sealSpeed,dn,
+      reactions:{AH,BH,AV,BV},alpha,sigmaAllow,sectionC,sectionD,checks,worst,plot,bearingChecks,wallGap,inset,T,sealSpeed,dn,
       ok:lx>=0 && segments.every(seg=>seg.L>0) && worst.required<=worst.d && bearingChecks.every(check=>check.ok) && sealSpeed<=(opt.seal==='felt'?4:10)};
   }
 

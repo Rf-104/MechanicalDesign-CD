@@ -32,7 +32,9 @@
       function add(el) {
         body.append(el);
         if(body.scrollHeight>body.clientHeight+1 && body.childElementCount>1) {
+          const previous=el.previousElementSibling;
           body=sheet();
+          if(previous.matches('.strength-step,.check-title')) body.append(previous);
           body.append(el);
         }
       }
