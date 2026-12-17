@@ -313,7 +313,7 @@
       {...at(seg.x,seg.d,'右'),label:`${seg.index} 段左端`},
       {...at(seg.end,seg.d,'左'),label:`${seg.index} 段右端`},
     ]);
-    const sectionC=[{...at(xA+center,s.dGear,'左'),label:'轮齿载荷截面 C−'}, {...at(xA+center,s.dGear,'右'),label:'轮齿载荷截面 C+'}];
+    const sectionC=[{...at(xA+center,s.dGear,'左'),label:'轮齿载荷截面 C'}, {...at(xA+center,s.dGear,'右'),label:'轮齿载荷截面 C′'}];
     checks.push(...sectionC);
     checks.sort((a,b)=>a.position-b.position);
     // 表14-4下方键槽修正。安装段按有键槽的截面保守计算。

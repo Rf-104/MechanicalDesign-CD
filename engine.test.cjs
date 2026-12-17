@@ -196,6 +196,8 @@ test('例 14-1 D 截面按③段轴肩小径及实际轴承中心计算',()=>{
         const d=s.sectionD;
         assert.ok(s.checks.includes(d));
         near(d.d,s.bearing.d);
+        const allowance=options.layout==='ppt'?0:1;
+        near(d.x,s.isHigh?s.bearing.B/2:s.segments[2].L-allowance-s.bearing.B/2);
         near(d.position,s.segments[3].x);
         near(d.x,s.bearing.B/2+(s.isHigh?0:s.wallGap+s.inset+2));
         near(d.MH,s.reactions.AH*d.x);
@@ -219,6 +221,9 @@ test('两轴 C 两侧与 D 的弯矩、扭矩及当量弯矩符合受力简图',
       near(left.MV-right.MV,s.load.M0);
       near(left.MH,AH*s.center);
       near(right.MH,left.MH);
+
+      assert.equal(left.label,'轮齿载荷截面 C');
+      assert.equal(right.label,'轮齿载荷截面 C′');
       near(D.MV,AV*D.x);
       near(D.MH,AH*D.x);
       near(s.T,Math.max(9.55e6*s.P/s.n,r.gear.force.Ft*s.load.pitchD/2));

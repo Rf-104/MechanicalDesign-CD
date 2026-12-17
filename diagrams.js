@@ -110,6 +110,18 @@
     text(c,'轴伸端',left,13,gray);
   }
 
+  function symbol(c,base,sub,x,y,color) {
+    c.save();
+    c.font='italic 15px serif';
+    const width=c.measureText(base).width;
+    c.font='11px serif';
+    const start=x-(width+c.measureText(sub).width)/2;
+    text(c,sub,start+width,y+3,color);
+    c.font='italic 15px serif';
+    text(c,base,start,y,color);
+    c.restore();
+  }
+
   function forces(canvas,s) {
     const {c,w,h}=canvasSetup(canvas);
     const a=54,b=w-30,mid=a+(b-a)*s.center/s.span;
@@ -128,18 +140,15 @@
         const d=Math.sign(load)||1;
         if (Math.abs(load)>1e-8) arrow(c,x,y+29*d,x,y,color);
         text(c,label,x-11,y-5,ink);
-        text(c,label==='C'?'−F'+plane:'R'+label+plane,x,y+41*d+4,color,'center');
+        symbol(c,'F',label==='C'?(index?'t':'r'):label+plane,x,y+41*d+4,color);
       }
       if (!index && s.load.M0) {
         const axial=Math.sign(s.load.FA);
         const offset=Math.min(57,(b-a)*.32);
-        arrow(c,mid,y,mid+axial*offset,y,'#875889');
-        text(c,'Fₐ',mid+axial*offset,y+15,'#875889','center');
-        const dir=Math.sign(s.load.M0), r=18;
-        c.beginPath(); c.arc(mid,y,r,dir*1.1,-dir*1.1,dir>0);
-        c.strokeStyle=color; c.stroke();
-        arrow(c,mid+r*Math.cos(.8),y-dir*r*Math.sin(.8),mid+r*Math.cos(1.1),y-dir*r*Math.sin(1.1),color);
-        text(c,'M₀',mid+23,y-6,color);
+        const contact=y+Math.sign(s.load.armV)*23;
+        drawLine(c,mid,y,mid,contact,'#875889');
+        arrow(c,mid,contact,mid+axial*offset,contact,'#875889');
+        symbol(c,'F','a',mid+axial*offset,contact-6,'#875889');
       }
     }
   }
@@ -156,6 +165,7 @@
     const x=pos=>left+pos/s.length*(right-left);
     const y=v=>h-30-(v-min)/(max-min||1)*(h-70);
     text(c,label,left,15,ink);
+    symbol(c,key==='torque'?'T':'M',key==='torque'?'':key.slice(1),left+c.measureText(label).width+18,15,color);
     text(c,'峰值 '+Math.max(-min,max).toFixed(2)+' N·mm',right,15,color,'right');
     drawLine(c,left,y(0),right,y(0),gray);
     text(c,'0',left-5,y(0)+4,gray,'right');
@@ -164,7 +174,7 @@
       if(name==='D'||name==='C') c.setLineDash([3,4]);
       drawLine(c,x(pos),36,x(pos),h-25,name==='D'?shade:line);
       c.setLineDash([]);
-      text(c,name,x(pos),name==='D'?31:h-7,shade,'center');
+      text(c,name==='C'?'C   C′':name,x(pos),name==='D'?31:h-7,shade,'center');
     }
     c.beginPath(); c.moveTo(left,y(0));
     for(const p of s.plot) c.lineTo(x(p.position),y(p[key]));

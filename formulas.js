@@ -49,15 +49,18 @@
         let sub='',sup='';
         if(chars[pos]==='_') {
           pos++;
-          const name=chars.slice(pos).join('').match(/^(min|Fa|Sa|.)/u)[0];
+          const suffix=chars.slice(pos).join('');
+          const name=suffix.match(/^\{([^{}]+)\}/u)?.[1] || suffix.match(/^(min|Fa|Sa|.)/u)[0];
+          if(suffix.startsWith('{')) pos+=2;
           sub=name;pos+=Array.from(name).length;
         }
         while(pos<chars.length && (subs.includes(chars[pos])||'ⅠⅡⅢ'.includes(chars[pos]))) {
           const c=chars[pos++];sub+=subs.includes(c)?normal[subs.indexOf(c)]:c;
         }
         while(pos<chars.length && supers.includes(chars[pos])) sup+=raised[supers.indexOf(chars[pos++])];
-        if(sub) node='<msub>'+node+atom('mi',sub)+'</msub>';
-        if(sup) node='<msup>'+node+atom('mi',sup)+'</msup>';
+        if(sub && sup) node='<msubsup>'+node+atom('mtext',sub)+atom('mn',sup)+'</msubsup>';
+        else if(sub) node='<msub>'+node+atom('mi',sub)+'</msub>';
+        else if(sup) node='<msup>'+node+atom('mi',sup)+'</msup>';
         if(chars.slice(pos,pos+6).join('')==='^(1/3)') {pos+=6;node='<mroot>'+node+'<mn>3</mn></mroot>';}
         (denominator===null?product:denominator).push(node);
       }
