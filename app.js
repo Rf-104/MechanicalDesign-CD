@@ -341,7 +341,7 @@
       ])}
       <p class="muted">老师图 2 的 L总 为两轴共用的安装距离。整根轴长在各自的第 6 步由七段相加。轮体居中，按实际轮毂占宽计算间隙。</p>`;
     const body=pair.map((s,index)=>{
-      const {load:f,reactions:R,bearing:b,coupling:c}=s;
+      const {load:f,reactions:R,bearing:b,coupling:c,sectionD:D}=s;
       const sub='5.'+(index+1);
       const gap=s.wallGap+s.inset, trim=teacher?`${b.B} + 1`:`${b.B} − ${o.trim}`;
       const steps=[`J − 2 = ${s.bore.J} − 2`,`${h.totalReach} − ${s.seat} − ${s.inset}`,
@@ -394,6 +394,19 @@
           ['弯扭合成',`T = max(T轴,Fₜd/2) = ${n(s.T)} N·mm（轴伸至 C，其余为 0）；M = √(Mᴴ²+Mⱽ²)；Mₑ = √[M²+(${s.alpha}T)²]`],
           ['危险截面',`${s.worst.label}：σ = Mₑ / (πd³/32) = ${n(s.worst.Me)} / ${n(s.worst.W)} = ${n(s.worst.sigma,3)} ≤ ${s.sigmaAllow} MPa；要求 d ≥ ${n(s.worst.required,3)} mm，现有 d = ${n(s.worst.d,3)} mm`],
         ])}
+        <h4>${s.name} D 截面弯扭合成强度校核</h4>
+        <p class="muted">${s.isHigh?'参照例 14-1 的编号，高速轴也检查③、④段交界。':'《机械设计基础》第 263～266 页，例 14-1 图 14-12、14-13。'}D 取第③段靠轴肩的小径侧，d = ${D.d} mm。A 为靠联轴器的轴承中心，D 位于 A 与 C 之间，传递全部扭矩。</p>
+        ${eq([
+          ['力臂 AD',`AD = xD − xA = ${n(D.position)} − ${n(s.xA)} = ${n(D.x)} mm`],
+          ['水平弯矩',`Mᴴ = Rᴴᴀ × AD = (${n(R.AH,4)}) × ${n(D.x)} = ${n(D.MH)} N·mm`],
+          ['垂直弯矩',`Mⱽ = Rⱽᴀ × AD = (${n(R.AV,4)}) × ${n(D.x)} = ${n(D.MV)} N·mm`],
+          ['合成弯矩',`M = √[(${n(D.MH)})² + (${n(D.MV)})²] = ${n(D.M)} N·mm`],
+          ['当量弯矩',`Mₑ = √[${n(D.M)}² + (${s.alpha} × ${n(D.torque)})²] = ${n(D.Me)} N·mm`],
+          ['教材近似式（14-5）',`σ = Mₑ / (0.1d³) = ${n(D.Me)} / (0.1 × ${D.d}³) = ${n(D.Me/(.1*D.d**3),3)} MPa`],
+          ['按实心圆轴截面复核',`W = π × ${D.d}³ / 32 = ${n(D.W)} mm³；σ = Mₑ / W = ${n(D.Me)} / ${n(D.W)} = ${n(D.sigma,3)} MPa`],
+          ['所需轴径',`dₘᵢₙ = ∛{32 × ${n(D.Me)} / (π × ${s.sigmaAllow})} = ${n(D.required,3)} mm`],
+        ])}
+        <p>${ok(D.required<=D.d)} D 截面计算应力 ${n(D.sigma,3)} MPa，许用应力 ${s.sigmaAllow} MPa，实际轴径 ${D.d} mm。按精确截面系数判定。</p>
         ${plot('beam',`${s.name}的水平弯矩、垂直弯矩、合成弯矩、扭矩及当量弯矩。曲线在 C 处显示截面左、右极限。`,index)}
         ${table(['截面','x 自 A / mm','d / mm','Mᴴ / (N·mm)','Mⱽ / (N·mm)','Mₑ / (N·mm)','σ / MPa','d 要求 / mm'],s.checks.map(p=>[
           p.label,n(p.x),n(p.d,3),n(p.MH,1),n(p.MV,1),n(p.Me,1),n(p.sigma,3),n(p.required,3),
@@ -529,6 +542,7 @@
         ['齿轮疲劳强度',`中心距 ${g.a} mm，齿数 ${g.z1}/${g.z2}，最小许用/计算应力比 ${n(g.margin,3)}`,ok(g.margin>=1)],
         ['密封段至轴承段台阶',`高速轴 ${s[0].bearing.d-s[0].dSeal} mm，低速轴 ${s[1].bearing.d-s[1].dSeal} mm，推荐 1～3 mm`,ok(s.every(x=>x.bearing.d-x.dSeal<=3),'符合','待复核')],
         ['轴承内径差',`${s[1].bearing.d} − ${s[0].bearing.d} = ${s[1].bearing.d-s[0].bearing.d} mm，老师图 2 要求 ≥ 5 mm`,ok(s[1].bearing.d-s[0].bearing.d>=5)],
+        ['D 截面弯扭强度',s.map(x=>x.name+' '+n(x.sectionD.sigma,3)+' MPa').join('，'),ok(s.every(x=>x.sectionD.required<=x.sectionD.d))],
         ['轴的弯扭强度',`高速轴 ${n(s[0].worst.sigma,3)} MPa；低速轴 ${n(s[1].worst.sigma,3)} MPa`,ok(s.every(x=>x.worst.required<=x.worst.d))],
         ['轴承寿命与静载荷',`最短基本额定寿命 ${n(life,0)} h，要求 ${w.life} h`,ok(s.every(x=>x.bearingChecks.every(c=>c.ok)))],
         ['键的挤压与剪切',`共 ${s.flatMap(x=>x.keys).length} 处平键`,ok(s.every(x=>x.keys.every(k=>k.ok)))],

@@ -321,6 +321,9 @@
       check.keyed=idx===1 || (!s.integral && idx===(s.isHigh?5:4));
       if(check.keyed) check.required*=opt.keyFactor;
     }
+    // 例14-1图14-12的 D：③与④交界，取③侧。复用全轴校核数据。
+    const sectionD=checks.find(c=>c.position===segments[2].end && c.side==='左');
+    sectionD.label='D（③段右端）';
     const worst=checks.reduce((a,b)=>a.required/a.d>=b.required/b.d?a:b);
     const plot=[at(0,s.bore.d,'右')];
     for (let j=0;j<=12;j++) plot.push(at(xA+center*j/12,s.dGear,'左'));
@@ -333,7 +336,7 @@
     const sealSpeed=Math.PI*s.dSeal*s.n/60000;
     const dn=bearing.d*s.n;
     return {...s,loaded,strength,limits,seat,lx,length,segments,xA,xB,span,center,load:{FH,FV,FA,globalFA:globalSign*Fa,M0,pitchD,armV},
-      reactions:{AH,BH,AV,BV},alpha,sigmaAllow,checks,worst,plot,bearingChecks,wallGap,inset,T,sealSpeed,dn,
+      reactions:{AH,BH,AV,BV},alpha,sigmaAllow,sectionD,checks,worst,plot,bearingChecks,wallGap,inset,T,sealSpeed,dn,
       ok:lx>=0 && segments.every(seg=>seg.L>0) && worst.required<=worst.d && bearingChecks.every(check=>check.ok) && sealSpeed<=(opt.seal==='felt'?4:10)};
   }
 

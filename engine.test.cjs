@@ -188,3 +188,22 @@ test('课件第 17 页用理论传动比初算，齿数确定后按实际速比�
   assert.ok(noGear.error && !noGear.gear);
   assert.deepEqual(noGear.preliminary,r.preliminary);
 });
+
+test('例 14-1 D 截面按③段轴肩小径及实际轴承中心计算',()=>{
+  for(const task of tasks){
+    for(const options of [{},{layout:'ppt',rotation:-1}]){
+      for(const s of design(task,options).shafts){
+        const d=s.sectionD;
+        assert.ok(s.checks.includes(d));
+        near(d.d,s.bearing.d);
+        near(d.position,s.segments[3].x);
+        near(d.x,s.bearing.B/2+(s.isHigh?0:s.wallGap+s.inset+2));
+        near(d.MH,s.reactions.AH*d.x);
+        near(d.MV,s.reactions.AV*d.x);
+        near(d.Me,Math.hypot(d.MH,d.MV,.6*s.T));
+        near(d.sigma,32*d.Me/(Math.PI*d.d**3));
+        assert.ok(d.sigma<=s.sigmaAllow);
+      }
+    }
+  }
+});

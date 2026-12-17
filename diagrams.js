@@ -104,6 +104,9 @@
       arrow(c,sx,h-9,sx,y+28,gray);
       text(c,label,sx+5,h-4,gray);
     }
+    const xd=x(s.sectionD.position);
+    drawLine(c,xd,17,xd,y-6,'#9b541c',1.5);
+    text(c,'D',xd,13,'#9b541c','center');
     text(c,'轴伸端',left,13,gray);
   }
 
@@ -149,6 +152,9 @@
       c.fillStyle=color+'22'; c.fill(); c.lineWidth=1.6; c.strokeStyle=color; c.stroke();
       text(c,`${(max/1000).toFixed(2)} N·m`,right,i*chartHeight+15,color,'right');
     }
+    const xd=x(s.sectionD.x);
+    c.setLineDash([3,4]); drawLine(c,xd,17,xd,h-26,'#9b541c'); c.setLineDash([]);
+    text(c,'D',xd,13,'#9b541c','center');
     text(c,'A',x(0),h-7,gray,'center');
     text(c,`C  ${s.center.toFixed(1)} mm`,xC,h-7,gray,'center');
     text(c,`B  ${span.toFixed(1)} mm`,x(span),h-7,gray,'right');
