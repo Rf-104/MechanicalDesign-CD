@@ -218,3 +218,4 @@ figcaption { margin: 6px 0 0; }
 @media (min-width: 760px) {
   .field:is([for="opt-material"],[for="opt-ranking"],[for="opt-gearChoice"],[for="opt-rotation"]) { grid-column: span 2; }
 }
+.dimension-step { font-size:14px; color:var(--deep); margin:18px 0 8px; break-after:avoid; }

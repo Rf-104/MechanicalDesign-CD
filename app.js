@@ -349,6 +349,100 @@
       <p>${ok(s.checks.every(p=>p.required<=p.d))} ${s.name}共校核 ${s.checks.length} 处，控制截面为${worst.label}，计算应力 ${n(worst.sigma,3)} MPa，所需直径 ${n(worst.required,3)} mm，实际直径 ${n(worst.d,3)} mm。</p>`;
   }
 
+  function shaftDimensions(s,pair,h,g,o,sub){
+    const {bearing:b,coupling:c,segments,isHigh:high}=s;
+    const teacher=o.layout==='teacher';
+    const dia=['①','②','③','④','⑤','⑥','⑦'];
+    const reason=[
+      `${c.id} 的 J 型轴孔`,
+      `按密封规格，轴伸加 5～10，取 ${s.bore.d} + ${s.dSeal-s.bore.d}`,
+      `${b.id} 内径，${s.dSeal} + ${b.d-s.dSeal}`,
+      ...(high?[
+        '按轴承最小定位轴肩直径',
+        s.integral?'整体齿轮轴，按小齿轮齿根圆校核':'分体小齿轮安装段取轴承定位轴肩直径',
+        s.integral?'与④段对称':`⑤段加 6，${s.dGear} + 6`,
+      ]:[
+        `大齿轮安装段，③段加 4，${b.d} + 4`,
+        `定位轴环，④段加 6，${s.dGear} + 6`,
+        '按轴承最小定位轴肩直径',
+      ]),
+      '与③段采用相同轴承内径',
+    ];
+    const bearingLength=teacher?`B + 1 = ${b.B} + 1`:`B − ${o.trim} = ${b.B} − ${o.trim}`;
+    const gap=s.wallGap+s.inset;
+    const wheel=high?'小齿轮':'大齿轮';
+    const width=high?g.b1:g.b2;
+    const otherWidth=pair[high?1:0].space;
+    const wheelGap=otherWidth<=s.space?'Δ₂':`Δ₂ + (${otherWidth} − ${s.space}) / 2 = ${h.axial} + (${otherWidth} − ${s.space}) / 2`;
+    const formulas=[
+      `联轴器孔长 − 2 = ${s.bore.J} − 2`,
+      `L_{总} − ${teacher?'(B + 1)':'B'} − C = ${h.totalReach} − ${s.seat} − ${s.inset}`,
+      ...(high?[
+        bearingLength,
+        `轮体端面间隙 + C = ${s.wallGap} + ${s.inset}`,
+        s.integral?'b₁':'小齿轮轮毂长',
+        'l₄',
+        'l₃',
+      ]:[
+        `${teacher?'(B + 1)':'B'} + C + 轮体端面间隙 + 2 = ${s.seat} + ${s.inset} + ${s.wallGap} + 2`,
+        `大齿轮轮毂长 − 2 = ${s.space} − 2`,
+        '定位轴环宽度',
+        `C + 轮体端面间隙 − l₅ = ${s.inset} + ${s.wallGap} − ${o.collar}`,
+        bearingLength,
+      ]),
+    ];
+    return `
+      <h4>${sub}.2 选择联轴器，确定轴伸直径</h4>
+      ${eq([
+        ['联轴器计算转矩',`T_c = K_A T = ${o.couplingFactor} × ${n(s.Tcoupling,3)} = ${n(s.Tcalc,3)} N·m`],
+        [`表 13-7 · ${c.id}`,`${n(s.Tcalc,3)} ≤ ${c.T} N·m；n = ${n(s.n,3)} ≤ ${c.n} r/min`],
+      ])}
+      <p>${c.id} 的标准孔径有 ${c.bores.map(x=>x.d).join('、')} mm。按修正下限 ${n(s.dKey,3)} mm，结合两端轴孔、密封、轴承及平键校核，选减速器侧 J 型孔 Φ${s.bore.d} × ${s.bore.J} mm，确定 d<sub>①</sub> = ${s.bore.d} mm。${high?'电机侧 Y':'卷筒侧 J'} 型孔为 Φ${s.mate} × ${high?s.mateBore.Y:s.mateBore.J} mm。</p>
+      <h4>${sub}.3 确定各段轴径，再换算绘图半径</h4>
+      <p>从联轴器端向内编号。由轴伸选择密封段，再按密封段及轴承配合选 ${b.id}。查表 12-5 得 d × D × B = ${dims(b.d,b.D,b.B)} mm，最小定位轴肩直径 ${b.da} mm，允许的轴肩圆角半径上限 ${b.r} mm。</p>
+      ${!high?`<p>老师图 2 要求低速轴轴承内径至少比高速轴大 5 mm。本方案 ${b.d} − ${pair[0].bearing.d} = ${b.d-pair[0].bearing.d} mm ≥ 5 mm。</p>`:''}
+      ${table(['轴段','用途','直径依据 / mm','轴径 / mm','绘图半径 / mm'],segments.map((seg,i)=>[
+        dia[i],seg.name,reason[i],`d<sub>${dia[i]}</sub> = ${n(seg.d,4)}`,`${n(seg.d,4)} ÷ 2 = ${n(seg.d/2,4)}`,
+      ]))}
+      <p class="muted">${high?(s.integral?'':'轴环加 6 为程序采用的结构尺寸。'):'安装段加 4、轴环加 6 为程序采用的结构尺寸。'}绘图半径从轴线量至表面。${s.integral?'⑤段所列为齿根圆半径，齿顶圆另按第 4 章绘制。':`齿根剩余厚度 ${n(s.ring)} mm，要求 ≥ 2.5 倍法向模数。`}</p>
+      ${b.d-s.dSeal>3?incomplete(`轴径台阶为 ${b.d-s.dSeal} mm，超过课件建议的 1～3 mm。需复核密封圈和轴承配对。`):''}
+      <h4>${sub}.4 由箱体与标准件确定各段长度</h4>
+      <h5 class="dimension-step">第一步　确定已知尺寸和装配余量</h5>
+      ${table(['项目','取值 / mm','取值依据'],[
+        ['箱盖壁厚 δ₁、扳手空间 c₁、c₂',`${h.lid}、${h.C1}、${h.C2}`,'前表 5-1'],
+        ['凸台外伸',o.boss,'设计书第 26 页，5～8'],
+        ['垫片厚度、端盖外伸 e',`${h.shim}、${h.projection}`,h.shim?'老师图 2，端盖凸缘按表 14-1 初取螺钉直径':'嵌入式端面暂按齐平，需复核槽深'],
+        ['联轴器安装距离',o.assemblyGap,teacher?'老师图 2 标注 30，可调':'课件第 34、39 页约 25，可调'],
+        ['轴孔长度、轴承宽度 B',`${s.bore.J}、${b.B}`,`${c.id} 的 J 型孔、${b.id} 轴承`],
+        ['轴承至内壁 C',s.inset,o.bearingLub==='grease'?'设计书第 27 页，脂润滑 10～15':'设计书第 27 页，油润滑 3～5'],
+        ['压紧余量',2,high?'联轴器孔长减 1～2，取 2':'联轴器及大齿轮各取 2，轮毂伸出的 2 计入③段'],
+        ...(high?[]:[['定位轴环宽度',o.collar,teacher?'老师图 2，15～20':'课件第 39 页，5～10']]),
+      ])}
+      ${eq([
+        ['轴承在安装距离内的占长',teacher?`${bearingLength} = ${s.seat} mm`:`B = ${b.B} mm`],
+        [wheel+'占宽',!s.integral&&o.hubFactor?`max(${width},⌈${o.hubFactor} × ${s.dGear}⌉) = ${s.space} mm`:`b${high?'₁':'₂'} = ${s.space} mm`],
+        ['轮体端面间隙',`${wheelGap} = (${h.bodyWidth} − ${s.space}) / 2 = ${s.wallGap} mm`],
+        ...(high?[]:[['套筒长度',`${s.inset} + ${s.wallGap} = ${gap} mm`]]),
+      ])}
+      <p class="muted">两轮居中布置，较窄轮的端面间隙等于 Δ₂ 加上两轮占宽之差的一半。${high?'':`套筒内径 ${b.d} mm，外径初取 ${b.da} mm。`}</p>
+      <h5 class="dimension-step">第二步　计算座孔长度和两轴共用的安装距离</h5>
+      ${eq([
+        ['轴承座孔长度',`L = δ₁ + c₁ + c₂ + ${o.boss} = ${h.lid} + ${h.C1} + ${h.C2} + ${o.boss} = ${h.seatLength} mm`],
+        ['内壁至联轴器定位面',`L_{总} = L + 垫片厚度 + e + 安装距离 = ${h.seatLength} + ${h.shim} + ${h.projection} + ${o.assemblyGap} = ${h.totalReach} mm`],
+      ])}
+      <h5 class="dimension-step">第三步　从联轴器端依次计算七段长度</h5>
+      <p>${teacher?'按老师图 2，先用 B + 1 计算第二段。':'按课件第 34、39 页，第二段扣除完整轴承宽度，配合段另行缩短。'}${high?'轴承与挡肩对称布置。':'③段还包含套筒和压紧余量，⑥段需扣除轴环宽度。'}</p>
+      ${eq(segments.map((seg,i)=>[dia[i]+' '+seg.name,`l${'₁₂₃₄₅₆₇'[i]} = ${formulas[i]} = ${n(seg.L)} mm`]))}
+      <h5 class="dimension-step">第四步　合计轴长，确定强度计算的支点</h5>
+      ${eq([
+        ['七段长度合计',`l₁ + l₂ + l₃ + l₄ + l₅ + l₆ + l₇ = ${segments.map(seg=>seg.L).join(' + ')} = ${s.length} mm`],
+        ['两轴承中心距',`AB = B + 2 × (${s.wallGap} + ${s.inset}) + ${s.space} = ${b.B} + 2 × ${gap} + ${s.space} = ${s.span} mm；AC = CB = ${n(s.center)} mm`],
+      ])}
+      <p>从轴伸端量起，支点 A 位于 ${n(s.xA)} mm，B 位于 ${n(s.xB)} mm。下节受力计算的 L 表示支承跨度 AB。</p>
+      ${plot('shaft',`${s.name}七段式轴系示意。A、B 为轴承支点，D 为③段靠④段的轴肩截面。`,s.isHigh?0:1)}
+    `;
+  }
+
   function shafts(r) {
     const {shafts:pair,choices,options:o,housing:h}=r;
     const candidateList=(index,key)=>{
@@ -408,67 +502,24 @@
         ['内腔宽度','较宽轮体 + 2Δ₂',`max(${pair[0].space}, ${pair[1].space}) + 2 × ${h.axial}`,h.bodyWidth],
         ['内腔长度','按齿顶圆及 Δ₁，向上圆整至 5',`${g.a} + (${n(g.da1)} + ${n(g.da2)}) / 2 + 2 × ${h.radial}`,h.length],
       ],6)}
-      <h3>两轴共用的装配尺寸</h3>
-      ${table(['选取项目','当前值 / mm','来源与选取规则'],[
-        ['轴承配合段',teacher?'B + 1':'B − '+o.trim,teacher?'老师图 2 · 两端按图示加 1':'课件第 34、39 页 · 配合段缩短 1～2'],
-        ['轴承至内壁 C',pair[0].inset,`老师图 2、设计书第 27 页 · ${o.bearingLub==='grease'?'脂润滑 10～15':'油润滑 3～5'}`],
-        ['垫片、端盖外伸 e',`${h.shim}、${h.projection}`,h.shim?'老师图 2 · 垫片 2，凸缘厚度按表 14-1 初取螺钉直径':'嵌入式暂按端面齐平估算，需复核槽深'],
-        ['联轴器安装距离',o.assemblyGap,teacher?'老师图 2 标注 30，可按装配条件调整':'课件第 34、39 页约 25，可按装配条件调整'],
-        ['压紧余量',2,'老师图 2 · 联轴器孔与大齿轮轮毂预留 1～2，取 2'],
-        ['低速轴定位轴环',o.collar,teacher?'老师图 2 · 15～20':'课件第 39 页 · 5～10'],
-      ])}
-      ${eq([
-        ['座孔长度（设计书第 26 页）',`L = δ₁ + c₁ + c₂ + ${o.boss} = ${h.lid} + ${h.C1} + ${h.C2} + ${o.boss} = ${h.seatLength} mm`],
-        ['内壁至联轴器定位面',`L总 = ${h.seatLength} + ${h.shim} + ${h.projection} + ${o.assemblyGap} = ${h.totalReach} mm`],
-        ['轴承内径差（老师图 2）',`${pair[1].bearing.d} − ${pair[0].bearing.d} = ${pair[1].bearing.d-pair[0].bearing.d} ≥ 5 mm`],
-      ])}
-      <p class="muted">老师图 2 的 L总 为两轴共用的安装距离。整根轴长在各自的第 6 步由七段相加。轮体居中，按实际轮毂占宽计算间隙。</p>`;
+`;
     const body=pair.map((s,index)=>{
-      const {bearing:b,coupling:c}=s;
       const sub='5.'+(index+1);
-      const gap=s.wallGap+s.inset, trim=teacher?`${b.B} + 1`:`${b.B} − ${o.trim}`;
-      const steps=[`J − 2 = ${s.bore.J} − 2`,`${h.totalReach} − ${s.seat} − ${s.inset}`,
-        ...(s.isHigh?[trim,`${s.wallGap} + ${s.inset}`,s.integral?'小齿轮齿宽 b₁':'小齿轮轮毂长',`同第 ④ 段，${gap}`,trim]
-          :[`${s.seat} + ${gap} + 2`,`${s.space} − 2`,teacher?'老师图 2 取 15～20':'课件取 5～10',`${gap} − ${o.collar}`,trim])];
       return `<h3 id="shaft-${index}">${sub} ${s.name}设计计算</h3>
         <h4>${sub}.1 估算轴的最小直径</h4>
         ${eq([
           ['表 14-1、表 14-4',`σ_b = ${s.strength} MPa；[σ_{−1b}] = ${s.limits[0][1]} + (${s.strength} − ${s.limits[0][0]}) / 100 × (${s.limits[1][1]} − ${s.limits[0][1]}) = ${s.sigmaAllow} MPa`],
-          ['最小轴径估算',`dₘᵢₙ = 110(P/n)^(1/3) = 110(${n(s.P,4)}/${n(s.n,3)})^(1/3) = ${n(s.dMin,3)} mm；轴伸有键槽，d ≥ ${o.keyFactor}dₘᵢₙ = ${n(s.dKey,3)} mm，取 ${s.bore.d} mm`],
+          ['最小轴径估算',`dₘᵢₙ = 110(P/n)^(1/3) = 110(${n(s.P,4)}/${n(s.n,3)})^(1/3) = ${n(s.dMin,3)} mm`],
+          ['轴伸键槽修正',`d ≥ ${o.keyFactor} × dₘᵢₙ = ${o.keyFactor} × ${n(s.dMin,3)} = ${n(s.dKey,3)} mm`],
         ])}
         <p class="muted">《机械设计基础》第 253、260 页。按${s.integral&&o.material==='40Cr'?'40Cr 调质、齿顶圆估算毛坯直径，C = 110 沿用课程保守初估':'45 钢调质，例 14-1 取 C = 110'}。键槽修正按${o.keyFactor===1.04?'第 260 页与例 14-1 取 4%':'课件单键槽取 5%'}，有键安装段也按此修正所需直径。</p>
-        <h4>${sub}.2 轴的初步结构设计</h4>
-        <p>从联轴器端依次布置轴伸、密封段、支承 A、${s.integral?'整体齿轮':'轮毂与定位件'}和支承 B。轮体居中，轴段从轴伸端起编号。</p>
-        <h4>${sub}.3 初步按结构选择滚动轴承</h4>
-        ${eq([
-          ['结构与滚动轴承',`d₁ = ${s.bore.d} → d₂ = ${s.dSeal} → d₃ = d₇ = ${b.d} mm；两级直径增量 ${s.dSeal-s.bore.d}、${b.d-s.dSeal} mm。课件推荐第二级 1～3 mm，当前按已录入的标准密封圈与轴承配对，优先筛选推荐范围内的台阶。轴承 ${b.id}：d×D×B = ${dims(b.d,b.D,b.B)} mm；dₐ(min) = ${b.da} mm，rₐ(max) = ${b.r} mm`],
-        ])}
-        ${b.d-s.dSeal>3?incomplete(`轴径台阶为 ${b.d-s.dSeal} mm，超过课件建议的 1～3 mm。需复核密封圈和轴承配对。`):''}
-        <h4>${sub}.4 初选联轴器</h4>
-        ${eq([
-          ['联轴器转矩与转速',`T꜀ = KₐT = ${o.couplingFactor} × ${n(s.Tcoupling,3)} = ${n(s.Tcalc,3)} ≤ ${c.T} N·m；n = ${n(s.n,3)} ≤ ${c.n} r/min，选 ${c.id}`],
-          ['两端配对轴孔',`${s.isHigh?'电机侧 Y':'卷筒侧 J'} φ${s.mate}×${s.isHigh?s.mateBore.Y:s.mateBore.J}，减速器侧 J φ${s.bore.d}×${s.bore.J} mm；轴伸 L₁ = ${s.bore.J}−2 = ${s.segments[0].L} mm`],
-        ])}
-        <h4>按箱体与标准件尺寸确定轴段初长</h4>
-        ${eq([
-          ['靠轴伸端的轴承占长',`${teacher?trim:b.B} = ${s.seat} mm`],
-          ['密封及过渡段',`L₂ = L总 − 轴承占长 − C = ${steps[1]} = ${s.segments[1].L} mm`],
-          ['单侧轮体间隙',`(${h.bodyWidth} − ${s.space}) / 2 = ${s.wallGap} mm；至轴承内端面 = ${s.wallGap} + ${s.inset} = ${gap} mm`],
-          ['齿轮安装段',s.integral
-            ? `一体式：按小齿轮齿根圆对危险截面取 d₅ = ${n(s.dGear,4)} mm；L₅ = b₁ = ${s.space} mm`
-            : !s.isHigh ? `第4段 d₄ = d₃+4 = ${s.dGear} mm，L₄ = 轮毂长−2 = ${s.space-2} mm；第5段轴环直径 ${s.dShoulder} mm、宽 ${o.collar} mm。左侧套筒从轴承内圈抵到轮毂端面，内径 ${b.d}、外径初取 ${b.da}、长度 ${s.wallGap+s.inset} mm。轮毂比安装段多出的 2 mm 用于压紧。`
-            : `分体式：d₅ = dₐ = ${s.dGear} mm；L₅ = max(b,⌈${o.hubFactor}d₅⌉) = ${s.space} mm；剩余齿根厚度 ≥ 2.5mₙ，当前 = ${n(s.ring)} mm`],
-          ['轴承跨度尺寸链',`L = B + 2(端面间隙 + 轴承内缩量) + 轮体宽 = ${b.B} + 2(${n(s.wallGap)}+${s.inset}) + ${s.space} = ${s.span} mm；AC = CB = ${n(s.center)} mm`],
-        ])}
-        <p class="muted">${teacher?'老师图 2':'课程课件第 34、39 页'}。轴承支点按实际宽度 B 的中点定位，A 在轴伸侧。自轴伸端量起，A = ${n(s.xA)} mm，B = ${n(s.xB)} mm。</p>
-        ${plot('shaft',`${s.name}七段式轴系示意。A、B 为轴承支点，段长与表中尺寸一致。`,index)}
-        ${table(['轴段','用途','直径 / mm','长度取值或代入 / mm','长度 / mm','自轴伸起点 / mm'],s.segments.map(seg=>[
-          seg.index,seg.name,n(seg.d,4),steps[seg.index-1],n(seg.L),`${n(seg.x)}～${n(seg.end)}`,
-        ]))}
+        ${shaftDimensions(s,pair,h,g,o,sub)}
         <h4>${sub}.5 按弯扭组合进行强度设计</h4>
         ${strengthSteps(s,index,g,o)}
         <h4>${sub}.6 确定轴的结构</h4>
-        ${eq([['七段长度合计',`L轴 = ${s.segments.map(seg=>seg.L).join(' + ')} = ${s.length} mm`]])}
+        ${table(['轴段','用途','直径 / mm','半径 / mm','长度 / mm','自轴伸起点 / mm'],s.segments.map(seg=>[
+          seg.index,seg.name,n(seg.d,4),n(seg.d/2,4),n(seg.L),`${n(seg.x)}～${n(seg.end)}`,
+        ]))}
         <p>轴总长为 <strong>${n(s.length)} mm</strong>。${s.integral?'整体齿轮轴随小齿轮选用'+r.gear.mat1.name:'轴采用 45 钢调质'}，按课程许用弯曲应力法完成初步强度校核。</p>`;
     }).join('');
     return heading(4,prep+controls+body,'教师课件第 25–40 页、《机械设计基础》第 2 版表 14-1、14-3、14-4 及例 14-1，老师图 2 与《机械设计课程设计》第 5 版表 5-1、第 25～27 页及表 13-7。');
